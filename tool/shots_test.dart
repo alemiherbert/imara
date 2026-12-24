@@ -1,0 +1,170 @@
+// Renders every screen to PNG, on both platforms, light and dark, with real fonts:
+//   flutter test tool/shots_test.dart    (writes build/shots/<platform>-<brightness>/*.png)
+// The iPhone renders use Inter in place of San Francisco, which can't be shipped; the proportions are close.
+import 'dart:io';
+import 'dart:ui' as ui;
+
+import 'package:flutter/foundation.dart';
+import 'package:flutter/rendering.dart';
+import 'package:flutter/services.dart' show FontLoader;
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:material_ui/material_ui.dart';
+
+import 'package:imara/app.dart';
+import 'package:imara/data/store.dart';
+import 'package:imara/domain/draft.dart';
+import 'package:imara/domain/ledger.dart';
+import 'package:imara/domain/model.dart';
+import 'package:imara/ui/theme.dart';
+
+Future<void> shoot(WidgetTester tester, String file) => tester.runAsync(() async {
+      final layer = tester.binding.renderViews.first.debugLayer! as OffsetLayer;
+      final image = await layer.toImage(Offset.zero & tester.view.physicalSize);
+      final png = await image.toByteData(format: ui.ImageByteFormat.png);
+      File(file)
+        ..createSync(recursive: true)
+        ..writeAsBytesSync(png!.buffer.asUint8List());
+    });
+
+var _fonts = false;
+Future<void> loadFonts() async {
+  if (_fonts) return;
+  _fonts = true;
+  final flutter = '${Platform.resolvedExecutable.split(RegExp(r'[\\/]bin[\\/]cache')).first}/bin/cache/artifacts/material_fonts';
+  final pub = '${Platform.environment['HOME']}/.pub-cache/hosted/pub.dev';
+  final cupertino = Directory(pub).listSync().whereType<Directory>().firstWhere((d) => d.path.contains('cupertino_icons-')).path;
+  for (final (family, files) in [
+    ('Roboto', ['$flutter/Roboto-Regular.ttf', '$flutter/Roboto-Medium.ttf', '$flutter/Roboto-Bold.ttf']),
+    ('MaterialIcons', ['$flutter/MaterialIcons-Regular.otf']),
+    ('RobotoFlex', ['assets/fonts/RobotoFlex.ttf']),
+    ('Inter', ['tool/fonts/Inter.ttf']),
+    ('packages/cupertino_icons/CupertinoIcons', ['$cupertino/assets/CupertinoIcons.ttf']),
+  ]) {
+    final loader = FontLoader(family);
+    for (final f in files) {
+      loader.addFont(Future.value(ByteData.sublistView(File(f).readAsBytesSync())));
+    }
+    await loader.load();
+  }
+}
+
+final today = DateTime(2026, 12, 24);
+
+/// A meeting half way through, filled in the way a secretary would.
+Draft filled(Group g, {bool partRoll = false}) {
+  final att = <String, Attend>{};
+  for (final (i, m) in g.members.indexed) {
+    if (partRoll && i >= 14) continue;
+    att[m.id] = switch (m.id) { 'm5' => Attend.late, 'm12' => Attend.absent, 'm17' => Attend.sent, _ => Attend.present };
+  }
+  const pattern = [3, 5, 2, 4, 5, 1, 3, 0, 5, 2, 4, 3, 5, 2, 1, 4, 3, 5, 2, 4];
+  final open = g.loans.where((l) => !l.repaid).toList();
+  return Draft(
+    number: g.nextMeetingNumber,
+    date: g.nextMeetingDate,
+    loanMeeting: g.nextIsLoanMeeting,
+    attendance: att,
+    shares: {for (final (i, m) in g.members.indexed) if (att[m.id] != Attend.absent && i < 12) m.id: pattern[i]},
+    repayments: {for (final l in open.take(3)) l.id: 20000},
+    fines: [const Fine('m8', 'Phone ringing', 500)],
+    loans: [const NewLoan('m4', 60000, Term(8))],
+    counted: null,
+    keys: const {'m6', 'm9'},
+  );
+}
+
+void main() {
+  for (final platform in [TargetPlatform.iOS, TargetPlatform.android]) {
+    for (final b in [Brightness.light, Brightness.dark]) {
+      final set = '${platform == TargetPlatform.iOS ? 'ios' : 'android'}-${b.name}';
+      testWidgets(set, (tester) async {
+        await loadFonts();
+        iosFontForTests = 'Inter';
+        tester.platformDispatcher.platformBrightnessTestValue = b;
+        tester.view.devicePixelRatio = 2;
+        tester.view.physicalSize = const Size(390, 844) * 2;
+        final pad = platform == TargetPlatform.iOS ? const FakeViewPadding(top: 47 * 2, bottom: 34 * 2) : const FakeViewPadding(top: 24 * 2, bottom: 24 * 2);
+        tester.view.padding = pad;
+        tester.view.viewPadding = pad;
+        addTearDown(() {
+          tester.view.reset();
+          tester.platformDispatcher.clearAllTestValues();
+        });
+
+        final container = ProviderContainer(overrides: [todayProvider.overrideWithValue(today)]);
+        addTearDown(container.dispose);
+        await tester.pumpWidget(UncontrolledProviderScope(container: container, child: ImaraApp(platform: platform)));
+        await tester.pumpAndSettle();
+        final dir = 'build/shots/$set';
+        await shoot(tester, '$dir/01-welcome.png');
+        container.read(routerProvider).push('/setup');
+        await tester.pumpAndSettle();
+        await shoot(tester, '$dir/19-setup.png');
+        container.read(routerProvider).pop();
+        await tester.pumpAndSettle();
+
+        container.read(groupProvider.notifier).openDemo();
+        await tester.pumpAndSettle();
+        final router = container.read(routerProvider);
+        Future<void> at(String path, String name, {bool push = true}) async {
+          push ? router.push(path) : router.go(path);
+          await tester.pumpAndSettle();
+          await shoot(tester, '$dir/$name.png');
+          if (push) {
+            router.pop();
+            await tester.pumpAndSettle();
+          }
+        }
+
+        await shoot(tester, '$dir/02-home.png');
+        await at('/members', '03-members', push: false);
+        await at('/members/m11', '04-member');
+        await at('/loans', '05-loans', push: false);
+        await at('/loans/l3', '06-loan');
+        await at('/', '02-home', push: false);
+        await at('/meetings', '07-meetings');
+        await at('/meetings/12', '08-meeting-record');
+        await at('/shareout', '09-shareout');
+        await at('/rules', '10-rules');
+
+        // The meeting, step by step.
+        final g = container.read(groupProvider)!;
+        final store = container.read(meetingProvider.notifier);
+        store.set(filled(g, partRoll: true));
+        router.push('/meeting');
+        await tester.pumpAndSettle();
+        await shoot(tester, '$dir/11-meeting-roll.png');
+        final d = filled(g);
+        final steps = d.steps(g);
+        for (final (i, s) in steps.indexed.skip(1)) {
+          store.set(d.copyWith(step: i, counted: s == Stage.close ? () => d.expected(g) : null));
+          await tester.pumpAndSettle();
+          await shoot(tester, '$dir/${12 + i - 1}-meeting-${s.name}.png');
+        }
+        // Sheets.
+        Future<void> sheet(String tap, String name, {String? then, String? thenName}) async {
+          await tester.tap(find.text(tap).last);
+          await tester.pumpAndSettle();
+          await shoot(tester, '$dir/$name.png');
+          if (then != null) {
+            await tester.tap(find.text(then).last);
+            await tester.pumpAndSettle();
+            await shoot(tester, '$dir/$thenName.png');
+          }
+          Navigator.of(tester.element(find.byType(Scrollable).last)).pop();
+          await tester.pumpAndSettle();
+        }
+        store.set(d.copyWith(step: steps.indexOf(Stage.loans)));
+        await tester.pumpAndSettle();
+        await sheet('Give a loan', '21-sheet-pick-member', then: 'Achieng Grace', thenName: '22-sheet-loan');
+        store.set(d.copyWith(step: steps.indexOf(Stage.repay)));
+        await tester.pumpAndSettle();
+        await sheet('Apio Betty', '23-sheet-amount');
+        router.pop();
+        await tester.pumpAndSettle();
+        await shoot(tester, '$dir/20-home-in-progress.png');
+      });
+    }
+  }
+}
