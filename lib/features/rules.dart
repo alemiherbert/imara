@@ -1,5 +1,4 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../core/format.dart';
@@ -9,6 +8,7 @@ import '../domain/ledger.dart';
 import '../domain/model.dart';
 import '../ui/inputs.dart';
 import '../ui/kit.dart';
+import 'sidebar.dart';
 import '../ui/theme.dart';
 import 'look.dart';
 
@@ -34,26 +34,54 @@ class RulesScreen extends ConsumerWidget {
 
     Future<void> pick<T>(String title, List<(T, String)> options, T value, Rules Function(T) set) async {
       if (!canEdit) return;
-      final v = await showSheet<T>(context, title: title, builder: (ctx) => Padding(
-            padding: const EdgeInsets.only(bottom: 24),
-            child: Section(children: [
+      final v = await showSheet<T>(
+        context,
+        title: title,
+        builder: (ctx) => Padding(
+          padding: const EdgeInsets.only(bottom: 24),
+          child: Section(
+            children: [
               for (final (o, label) in options)
-                Tile(dense: true, title: label, chevron: false, trailing: o == value ? AppIcon(Ic.check, color: ctx.c.primary) : null, onTap: () => Navigator.pop(ctx, o)),
-            ]),
-          ));
+                Tile(
+                  dense: true,
+                  title: label,
+                  chevron: false,
+                  trailing: o == value ? AppIcon(Ic.check, color: ctx.c.primary) : null,
+                  onTap: () => Navigator.pop(ctx, o),
+                ),
+            ],
+          ),
+        ),
+      );
       if (v != null) store.setRules(set(v));
     }
 
     Future<void> longest(Rules r) async {
       if (!canEdit) return;
       const other = Term(0);
-      final v = await showSheet<Term>(context, title: 'Longest loan', builder: (ctx) => Padding(
-            padding: const EdgeInsets.only(bottom: 24),
-            child: Section(children: [
-              for (final (o, label) in [(null, 'No limit'), for (final t in const [Term(4), Term(8), Term(12), Term(6, TermUnit.months), Term(12, TermUnit.months)]) (t, t.label), (other, 'Other…')])
-                Tile(dense: true, title: label, chevron: false, trailing: o == r.maxTerm ? AppIcon(Ic.check, color: ctx.c.primary) : null, onTap: () => Navigator.pop(ctx, o ?? const Term(-1))),
-            ]),
-          ));
+      final v = await showSheet<Term>(
+        context,
+        title: 'Longest loan',
+        builder: (ctx) => Padding(
+          padding: const EdgeInsets.only(bottom: 24),
+          child: Section(
+            children: [
+              for (final (o, label) in [
+                (null, 'No limit'),
+                for (final t in const [Term(4), Term(8), Term(12), Term(6, TermUnit.months), Term(12, TermUnit.months)]) (t, t.label),
+                (other, 'Other…'),
+              ])
+                Tile(
+                  dense: true,
+                  title: label,
+                  chevron: false,
+                  trailing: o == r.maxTerm ? AppIcon(Ic.check, color: ctx.c.primary) : null,
+                  onTap: () => Navigator.pop(ctx, o ?? const Term(-1)),
+                ),
+            ],
+          ),
+        ),
+      );
       if (v == null || !context.mounted) return;
       if (v == other) {
         final t = await askTerm(context, initial: r.maxTerm ?? const Term(12), title: 'Longest loan');
@@ -67,63 +95,178 @@ class RulesScreen extends ConsumerWidget {
       title: 'Settings',
       slivers: [
         if (me != null)
-          box(Section(children: [
-            Tile(
-              leading: Avatar(initials: me.initials, photo: me.identity.photo),
-              title: me.name,
-              subtitle: 'Signed in · ${me.level.label}',
-              trailing: g.id == 'demo' ? Text('View as', style: context.t.body.copyWith(color: c.primary)) : null,
-              chevron: false,
-              onTap: g.id == 'demo'
-                  ? () async {
-                      final m = await pickMember(context, title: 'See the app as', members: g.members, subtitle: (m) => [m.level.label, ?m.title].join(' · '));
-                      if (m != null) ref.read(sessionProvider.notifier).signIn(m.id);
-                    }
-                  : null,
+          box(
+            Section(
+              children: [
+                Tile(
+                  leading: Avatar(initials: me.initials, photo: me.identity.photo),
+                  title: me.name,
+                  subtitle: 'Signed in · ${me.level.label}',
+                  trailing: g.id == 'demo' ? Text('View as', style: context.t.body.copyWith(color: c.primary)) : null,
+                  chevron: false,
+                  onTap: g.id == 'demo'
+                      ? () async {
+                          final m = await pickMember(context, title: 'See the app as', members: g.members, subtitle: (m) => [m.level.label, ?m.title].join(' · '));
+                          if (m != null) ref.read(sessionProvider.notifier).signIn(m.id);
+                        }
+                      : null,
+                ),
+              ],
             ),
-          ])),
-        box(Section(title: 'Group', children: [
-          if (admin) Tile(leading: GroupMark(size: 40), title: 'Name, colours and logo', onTap: () => context.push('/look')),
-          if (admin) Tile(leading: const Badge40(icon: Ic.shield), title: 'Who can see what', subtitle: '${g.members.where((m) => m.level == Level.admin).length} admin · ${g.members.where((m) => m.level == Level.officer).length} officers', onTap: () => context.push('/access')),
-          if (ref.watch(canProvider(Perm.auditTrail))) Tile(leading: const Badge40(icon: Ic.history), title: 'Audit trail', subtitle: '${g.audit.length} entries', onTap: () => context.push('/audit')),
-        ])),
-        box(Section(title: 'Shares', children: [
-          Tile(dense: true, title: 'A share costs', trailing: Amount(r.shareValue), onTap: () => amount('A share costs', r.shareValue, (v) => r.copyWith(shareValue: v))),
-          Tile(dense: true, title: 'Most a member buys', trailing: Text(plural(r.maxShares, 'share')), onTap: () => pick('Most a member buys', [for (var i = 1; i <= 10; i++) (i, plural(i, 'share'))], r.maxShares, (v) => r.copyWith(maxShares: v))),
-        ])),
-        box(Section(title: 'Social fund', children: [
-          Tile(dense: true, title: 'Each meeting', trailing: Amount(r.socialFund), onTap: () => amount('Social fund each meeting', r.socialFund, (v) => r.copyWith(socialFund: v))),
-        ])),
-        box(Section(title: 'Loans', children: [
-          Tile(dense: true, title: 'Service charge', trailing: Text('${pct(r.chargeBp)} a month'), onTap: () => pick('Service charge a month', [for (final bp in [300, 500, 1000, 1500, 2000]) (bp, pct(bp))], r.chargeBp, (v) => r.copyWith(chargeBp: v))),
-          Tile(dense: true, title: 'Borrow up to', trailing: Text('${r.loanTimes}× savings'), onTap: () => pick('Borrow up to', [for (final x in [1, 2, 3, 4, 5]) (x, '$x× savings')], r.loanTimes, (v) => r.copyWith(loanTimes: v))),
-          Tile(dense: true, title: 'Longest loan', trailing: Text(r.maxTerm?.label ?? 'No limit'), onTap: () => longest(r)),
-          Tile(dense: true, title: 'Loans given', trailing: Text(r.loanEvery == 1 ? 'Every meeting' : 'Every ${_nth(r.loanEvery)} meeting'), onTap: () => pick('Loans given', [(1, 'Every meeting'), (2, 'Every 2nd meeting'), (4, 'Every 4th meeting')], r.loanEvery, (v) => r.copyWith(loanEvery: v))),
-        ])),
-        box(Section(title: 'Fines', children: [
-          Tile(dense: true, title: 'Late', trailing: Amount(r.lateFine), onTap: () => amount('Fine for lateness', r.lateFine, (v) => r.copyWith(lateFine: v))),
-          Tile(dense: true, title: 'Absent', trailing: Amount(r.absentFine), onTap: () => amount('Fine for absence', r.absentFine, (v) => r.copyWith(absentFine: v))),
-          for (final f in r.fines.where((f) => f.name != 'Lateness' && f.name != 'Absence')) Tile(dense: true, title: f.name, trailing: Amount(f.amount)),
-        ])),
-        box(Section(title: 'Meetings', children: [
-          Tile(dense: true, title: 'Meets on', trailing: Text(r.everyWeeks == 1 ? weekdayName(r.weekday) : 'Every ${r.everyWeeks} weeks'), onTap: () => pick('Meets on', [for (var d = 1; d <= 7; d++) (d, weekdayName(d))], r.weekday, (v) => r.copyWith(weekday: v))),
-          Tile(dense: true, title: 'Cycle', subtitle: 'Began ${day(g.cycle.start)}', trailing: Text(plural(r.cycleWeeks, 'week'))),
-          Tile(dense: true, title: 'Share-out', trailing: Text(day(g.cycleEnd))),
-          Tile(dense: true, title: 'Currency', trailing: Text(cur.code)),
-        ])),
+          ),
+        box(
+          Section(
+            title: 'Group',
+            children: [
+              if (admin) Tile(leading: GroupMark(size: 40), title: 'Name, colours and logo', onTap: () => openPage(context, 'look')),
+              if (admin)
+                Tile(
+                  leading: const Badge40(icon: Ic.shield),
+                  title: 'Who can see what',
+                  subtitle: '${g.members.where((m) => m.level == Level.admin).length} admin · ${g.members.where((m) => m.level == Level.officer).length} officers',
+                  onTap: () => openPage(context, 'access'),
+                ),
+              if (ref.watch(canProvider(Perm.auditTrail)))
+                Tile(
+                  leading: const Badge40(icon: Ic.history),
+                  title: 'Audit trail',
+                  subtitle: '${g.audit.length} entries',
+                  onTap: () => openPage(context, 'audit'),
+                ),
+            ],
+          ),
+        ),
+        box(
+          Section(
+            title: 'Shares',
+            children: [
+              Tile(
+                dense: true,
+                title: 'A share costs',
+                trailing: Amount(r.shareValue),
+                onTap: () => amount('A share costs', r.shareValue, (v) => r.copyWith(shareValue: v)),
+              ),
+              Tile(
+                dense: true,
+                title: 'Most a member buys',
+                trailing: Text(plural(r.maxShares, 'share')),
+                onTap: () => pick('Most a member buys', [for (var i = 1; i <= 10; i++) (i, plural(i, 'share'))], r.maxShares, (v) => r.copyWith(maxShares: v)),
+              ),
+            ],
+          ),
+        ),
+        box(
+          Section(
+            title: 'Social fund',
+            children: [
+              Tile(
+                dense: true,
+                title: 'Each meeting',
+                trailing: Amount(r.socialFund),
+                onTap: () => amount('Social fund each meeting', r.socialFund, (v) => r.copyWith(socialFund: v)),
+              ),
+            ],
+          ),
+        ),
+        box(
+          Section(
+            title: 'Loans',
+            children: [
+              Tile(
+                dense: true,
+                title: 'Service charge',
+                trailing: Text('${pct(r.chargeBp)} a month'),
+                onTap: () => pick(
+                  'Service charge a month',
+                  [
+                    for (final bp in [300, 500, 1000, 1500, 2000]) (bp, pct(bp)),
+                  ],
+                  r.chargeBp,
+                  (v) => r.copyWith(chargeBp: v),
+                ),
+              ),
+              Tile(
+                dense: true,
+                title: 'Borrow up to',
+                trailing: Text('${r.loanTimes}× savings'),
+                onTap: () => pick(
+                  'Borrow up to',
+                  [
+                    for (final x in [1, 2, 3, 4, 5]) (x, '$x× savings'),
+                  ],
+                  r.loanTimes,
+                  (v) => r.copyWith(loanTimes: v),
+                ),
+              ),
+              Tile(dense: true, title: 'Longest loan', trailing: Text(r.maxTerm?.label ?? 'No limit'), onTap: () => longest(r)),
+              Tile(
+                dense: true,
+                title: 'Loans given',
+                trailing: Text(r.loanEvery == 1 ? 'Every meeting' : 'Every ${_nth(r.loanEvery)} meeting'),
+                onTap: () => pick('Loans given', [(1, 'Every meeting'), (2, 'Every 2nd meeting'), (4, 'Every 4th meeting')], r.loanEvery, (v) => r.copyWith(loanEvery: v)),
+              ),
+            ],
+          ),
+        ),
+        box(
+          Section(
+            title: 'Fines',
+            children: [
+              Tile(
+                dense: true,
+                title: 'Late',
+                trailing: Amount(r.lateFine),
+                onTap: () => amount('Fine for lateness', r.lateFine, (v) => r.copyWith(lateFine: v)),
+              ),
+              Tile(
+                dense: true,
+                title: 'Absent',
+                trailing: Amount(r.absentFine),
+                onTap: () => amount('Fine for absence', r.absentFine, (v) => r.copyWith(absentFine: v)),
+              ),
+              for (final f in r.fines.where((f) => f.name != 'Lateness' && f.name != 'Absence')) Tile(dense: true, title: f.name, trailing: Amount(f.amount)),
+            ],
+          ),
+        ),
+        box(
+          Section(
+            title: 'Meetings',
+            children: [
+              Tile(
+                dense: true,
+                title: 'Meets on',
+                trailing: Text(r.everyWeeks == 1 ? weekdayName(r.weekday) : 'Every ${r.everyWeeks} weeks'),
+                onTap: () => pick('Meets on', [for (var d = 1; d <= 7; d++) (d, weekdayName(d))], r.weekday, (v) => r.copyWith(weekday: v)),
+              ),
+              Tile(dense: true, title: 'Cycle', subtitle: 'Began ${day(g.cycle.start)}', trailing: Text(plural(r.cycleWeeks, 'week'))),
+              Tile(dense: true, title: 'Share-out', trailing: Text(day(g.cycleEnd))),
+              Tile(dense: true, title: 'Currency', trailing: Text(cur.code)),
+            ],
+          ),
+        ),
         if (g.id == 'demo')
-          box(Padding(
-            padding: const EdgeInsets.fromLTRB(16, 32, 16, 0),
-            child: MainButton('Leave the practice group', tone: true, onTap: () async {
-              if (await confirm(context, title: 'Leave the practice group?', action: 'Leave')) {
-                ref.read(meetingProvider.notifier).discard();
-                store.leave();
-              }
-            }),
-          )),
+          box(
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 32, 16, 0),
+              child: MainButton(
+                'Leave the practice group',
+                tone: true,
+                onTap: () async {
+                  if (await confirm(context, title: 'Leave the practice group?', action: 'Leave')) {
+                    ref.read(meetingProvider.notifier).discard();
+                    store.leave();
+                  }
+                },
+              ),
+            ),
+          ),
       ],
     );
   }
 }
 
-String _nth(int n) => switch (n) { 2 => '2nd', 3 => '3rd', _ => '${n}th' };
+String _nth(int n) => switch (n) {
+  2 => '2nd',
+  3 => '3rd',
+  _ => '${n}th',
+};

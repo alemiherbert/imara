@@ -17,18 +17,21 @@ class WelcomeScreen extends ConsumerWidget {
       body: SafeArea(
         child: Padding(
           padding: const EdgeInsets.fromLTRB(24, 0, 24, 16),
-          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            const Spacer(flex: 3),
-            const Mark(size: 72),
-            const SizedBox(height: 28),
-            Text('Imara', style: t.big.copyWith(fontSize: 44, height: 1.1)),
-            const SizedBox(height: 8),
-            Text('Your savings group’s box, shares and loans, kept straight.', style: t.body.copyWith(color: c.muted)),
-            const Spacer(flex: 4),
-            MainButton('Start a group', onTap: () => context.push('/setup')),
-            const SizedBox(height: 12),
-            MainButton('Try a practice group', tone: true, onTap: () => ref.read(groupProvider.notifier).openDemo()),
-          ]),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              const Spacer(flex: 3),
+              const Mark(size: 72),
+              const SizedBox(height: 28),
+              Text('Imara', style: t.big.copyWith(fontSize: 44, height: 1.1)),
+              const SizedBox(height: 8),
+              Text('Your savings group’s box, shares and loans, kept straight.', style: t.body.copyWith(color: c.muted)),
+              const Spacer(flex: 4),
+              MainButton('Start a group', onTap: () => context.push('/setup')),
+              const SizedBox(height: 12),
+              MainButton('Try a practice group', tone: true, onTap: () => ref.read(groupProvider.notifier).openDemo()),
+            ],
+          ),
         ),
       ),
     );
@@ -58,8 +61,20 @@ class _MarkPainter extends CustomPainter {
   void paint(Canvas canvas, Size s) {
     final w = s.width;
     final box = RRect.fromRectAndRadius(Rect.fromLTWH(w * .2, w * .3, w * .6, w * .44), Radius.circular(w * .06));
-    canvas.drawRRect(box, Paint()..color = line..style = PaintingStyle.stroke..strokeWidth = w * .055);
-    canvas.drawLine(Offset(w * .2, w * .44), Offset(w * .8, w * .44), Paint()..color = line..strokeWidth = w * .055);
+    canvas.drawRRect(
+      box,
+      Paint()
+        ..color = line
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = w * .055,
+    );
+    canvas.drawLine(
+      Offset(w * .2, w * .44),
+      Offset(w * .8, w * .44),
+      Paint()
+        ..color = line
+        ..strokeWidth = w * .055,
+    );
     final dot = Paint()..color = lock;
     for (final x in [.35, .5, .65]) {
       canvas.drawCircle(Offset(w * x, w * .58), w * .052, dot);

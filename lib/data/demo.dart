@@ -18,10 +18,26 @@ String _phone(int i) {
 
 Group demoGroup() {
   const names = [
-    'Nakato Sarah', 'Achieng Grace', 'Namubiru Esther', 'Akello Florence', 'Nabirye Harriet',
-    'Kisakye Ruth', 'Auma Christine', 'Nansubuga Agnes', 'Atim Margaret', 'Namatovu Juliet',
-    'Babirye Rose', 'Apio Betty', 'Nalwoga Joyce', 'Ssekandi Mary', 'Adong Lillian',
-    'Nakimuli Brenda', 'Kyomugisha Annet', 'Tumusiime Prossy', 'Amongin Dorcas', 'Namaganda Sylvia',
+    'Nakato Sarah',
+    'Achieng Grace',
+    'Namubiru Esther',
+    'Akello Florence',
+    'Nabirye Harriet',
+    'Kisakye Ruth',
+    'Auma Christine',
+    'Nansubuga Agnes',
+    'Atim Margaret',
+    'Namatovu Juliet',
+    'Babirye Rose',
+    'Apio Betty',
+    'Nalwoga Joyce',
+    'Ssekandi Mary',
+    'Adong Lillian',
+    'Nakimuli Brenda',
+    'Kyomugisha Annet',
+    'Tumusiime Prossy',
+    'Amongin Dorcas',
+    'Namaganda Sylvia',
   ];
   final roles = <int, Set<Role>>{
     0: {Role.chair},
@@ -33,10 +49,7 @@ Group demoGroup() {
     9: {Role.keyHolder},
     13: {Role.keyHolder},
   };
-  final members = [
-    for (var i = 0; i < names.length; i++)
-      Member(id: 'm$i', name: names[i], phone: _phone(i), roles: roles[i] ?? const {}, identity: _identity(i)),
-  ];
+  final members = [for (var i = 0; i < names.length; i++) Member(id: 'm$i', name: names[i], phone: _phone(i), roles: roles[i] ?? const {}, identity: _identity(i))];
 
   const rules = Rules(
     currency: ugx,
@@ -54,7 +67,14 @@ Group demoGroup() {
 
   final start = DateTime(2026, 9, 12);
   final rnd = Random(7);
-  var group = Group(id: 'demo', name: 'Tusubira Women\'s Group', rules: rules, cycle: Cycle(number: 2, start: start), members: members, openingSocial: 64000);
+  var group = Group(
+    id: 'demo',
+    name: 'Tusubira Women\'s Group',
+    rules: rules,
+    cycle: Cycle(number: 2, start: start),
+    members: members,
+    openingSocial: 64000,
+  );
 
   final loans = <Loan>[];
   final meetings = <Meeting>[];
@@ -67,7 +87,13 @@ Group demoGroup() {
     final fines = <Fine>[];
     for (final m in members) {
       final r = rnd.nextInt(100);
-      final a = r < 84 ? Attend.present : r < 92 ? Attend.late : r < 95 ? Attend.sent : Attend.absent;
+      final a = r < 84
+          ? Attend.present
+          : r < 92
+          ? Attend.late
+          : r < 95
+          ? Attend.sent
+          : Attend.absent;
       attendance[m.id] = a;
       if (a == Attend.absent) {
         fines.add(Fine(m.id, 'Absence', rules.absentFine));
@@ -90,7 +116,12 @@ Group demoGroup() {
     }
     final given = <String>[];
     if (loanMeeting) {
-      final borrowers = switch (n) { 4 => ['m2', 'm7', 'm11'], 8 => ['m0', 'm5', 'm14'], 12 => ['m3', 'm9', 'm16', 'm18'], _ => <String>[] };
+      final borrowers = switch (n) {
+        4 => ['m2', 'm7', 'm11'],
+        8 => ['m0', 'm5', 'm14'],
+        12 => ['m3', 'm9', 'm16', 'm18'],
+        _ => <String>[],
+      };
       for (final b in borrowers) {
         final id = 'l${loans.length + 1}';
         // Within the rule: up to three times what the borrower has saved, in round tens of thousands.
@@ -98,25 +129,35 @@ Group demoGroup() {
         final wanted = [150000, 200000, 120000, 250000, 180000][loans.length % 5];
         final cap = saved * rules.loanTimes ~/ 10000 * 10000;
         final amount = wanted < cap ? wanted : cap;
-        final term = b == 'm11' ? const Term(8) : b == 'm16' ? const Term(3, TermUnit.months) : const Term(12); // Apio's short loan is the one that falls overdue
+        final term = b == 'm11'
+            ? const Term(8)
+            : b == 'm16'
+            ? const Term(3, TermUnit.months)
+            : const Term(12); // Apio's short loan is the one that falls overdue
         loans.add(Loan(id: id, memberId: b, amount: amount, chargeBp: rules.chargeBp, term: term, issued: date, meeting: n));
         given.add(id);
       }
     }
-    final grants = n == 6 ? [const Grant('m8', 'Funeral', 50000)] : n == 13 ? [const Grant('m15', 'Hospital', 40000)] : <Grant>[];
-    meetings.add(Meeting(
-      number: n,
-      date: date,
-      loanMeeting: loanMeeting,
-      attendance: attendance,
-      social: social,
-      grants: grants,
-      shares: shares,
-      repayments: repayments,
-      fines: fines,
-      loansGiven: given,
-      keys: const ['m6', 'm9', 'm13'],
-    ));
+    final grants = n == 6
+        ? [const Grant('m8', 'Funeral', 50000)]
+        : n == 13
+        ? [const Grant('m15', 'Hospital', 40000)]
+        : <Grant>[];
+    meetings.add(
+      Meeting(
+        number: n,
+        date: date,
+        loanMeeting: loanMeeting,
+        attendance: attendance,
+        social: social,
+        grants: grants,
+        shares: shares,
+        repayments: repayments,
+        fines: fines,
+        loansGiven: given,
+        keys: const ['m6', 'm9', 'm13'],
+      ),
+    );
     group = group.copyWith(meetings: List.of(meetings), loans: List.of(loans));
   }
   return group.copyWith(audit: _history(group));
@@ -165,12 +206,13 @@ List<AuditEntry> _history(Group g) {
     final repaid = m.repayments.values.fold(0, (s, x) => s + x);
     final fines = m.fines.fold(0, (s, f) => s + f.amount);
     final here = m.attendance.values.where((a) => a == Attend.present || a == Attend.late).length;
-    items.add((at, 'm1', AuditKind.meeting, 'Held meeting ${m.number}', [
-      '$here here',
-      'shares ${money(m.sharesBought * v)}',
-      if (repaid > 0) 'repaid ${money(repaid)}',
-      if (fines > 0) 'fines ${money(fines)}',
-    ].join(' · ')));
+    items.add((
+      at,
+      'm1',
+      AuditKind.meeting,
+      'Held meeting ${m.number}',
+      ['$here here', 'shares ${money(m.sharesBought * v)}', if (repaid > 0) 'repaid ${money(repaid)}', if (fines > 0) 'fines ${money(fines)}'].join(' · '),
+    ));
     for (final (k, id) in m.loansGiven.indexed) {
       final l = g.loan(id);
       items.add((at.add(Duration(minutes: 1 + k)), 'm1', AuditKind.loan, 'Lent ${g.member(l.memberId).name} ${money(l.amount)}', '${l.term.label} · pays back ${money(l.total)} by ${day(l.due)}'));

@@ -10,12 +10,12 @@ enum Role { chair, secretary, treasurer, counter, keyHolder }
 
 extension RoleName on Role {
   String get label => switch (this) {
-        Role.chair => 'Chair',
-        Role.secretary => 'Secretary',
-        Role.treasurer => 'Treasurer',
-        Role.counter => 'Money counter',
-        Role.keyHolder => 'Key holder',
-      };
+    Role.chair => 'Chair',
+    Role.secretary => 'Secretary',
+    Role.treasurer => 'Treasurer',
+    Role.counter => 'Money counter',
+    Role.keyHolder => 'Key holder',
+  };
 }
 
 class Member {
@@ -84,6 +84,7 @@ class Rules {
 
   /// A loan may be up to this many times the member's savings.
   final int loanTimes;
+
   /// The longest a loan may run; null when the group sets no limit.
   final Term? maxTerm;
   final int everyWeeks, weekday, loanEvery, cycleWeeks;
@@ -107,23 +108,22 @@ class Rules {
     int? lateFine,
     int? absentFine,
     List<FineType>? fines,
-  }) =>
-      Rules(
-        currency: currency ?? this.currency,
-        shareValue: shareValue ?? this.shareValue,
-        maxShares: maxShares ?? this.maxShares,
-        socialFund: socialFund ?? this.socialFund,
-        chargeBp: chargeBp ?? this.chargeBp,
-        loanTimes: loanTimes ?? this.loanTimes,
-        maxTerm: maxTerm == null ? this.maxTerm : maxTerm(),
-        everyWeeks: everyWeeks ?? this.everyWeeks,
-        weekday: weekday ?? this.weekday,
-        loanEvery: loanEvery ?? this.loanEvery,
-        cycleWeeks: cycleWeeks ?? this.cycleWeeks,
-        lateFine: lateFine ?? this.lateFine,
-        absentFine: absentFine ?? this.absentFine,
-        fines: fines ?? this.fines,
-      );
+  }) => Rules(
+    currency: currency ?? this.currency,
+    shareValue: shareValue ?? this.shareValue,
+    maxShares: maxShares ?? this.maxShares,
+    socialFund: socialFund ?? this.socialFund,
+    chargeBp: chargeBp ?? this.chargeBp,
+    loanTimes: loanTimes ?? this.loanTimes,
+    maxTerm: maxTerm == null ? this.maxTerm : maxTerm(),
+    everyWeeks: everyWeeks ?? this.everyWeeks,
+    weekday: weekday ?? this.weekday,
+    loanEvery: loanEvery ?? this.loanEvery,
+    cycleWeeks: cycleWeeks ?? this.cycleWeeks,
+    lateFine: lateFine ?? this.lateFine,
+    absentFine: absentFine ?? this.absentFine,
+    fines: fines ?? this.fines,
+  );
 }
 
 enum Attend { present, late, sent, absent }
@@ -141,16 +141,7 @@ class Grant {
 }
 
 class Loan {
-  const Loan({
-    required this.id,
-    required this.memberId,
-    required this.amount,
-    required this.chargeBp,
-    required this.term,
-    required this.issued,
-    required this.meeting,
-    this.payments = const [],
-  });
+  const Loan({required this.id, required this.memberId, required this.amount, required this.chargeBp, required this.term, required this.issued, required this.meeting, this.payments = const []});
 
   final String id, memberId;
   final int amount, chargeBp;
@@ -170,16 +161,7 @@ class Loan {
   DateTime get due => term.endFrom(issued);
   bool overdueOn(DateTime day) => !repaid && day.isAfter(due);
 
-  Loan withPayment(Payment p) => Loan(
-        id: id,
-        memberId: memberId,
-        amount: amount,
-        chargeBp: chargeBp,
-        term: term,
-        issued: issued,
-        meeting: meeting,
-        payments: [...payments, p],
-      );
+  Loan withPayment(Payment p) => Loan(id: id, memberId: memberId, amount: amount, chargeBp: chargeBp, term: term, issued: issued, meeting: meeting, payments: [...payments, p]);
 }
 
 class Payment {
@@ -289,27 +271,25 @@ class Group {
     Access? access,
     List<AuditEntry>? audit,
     Brand? brand,
-  }) =>
-      Group(
-        id: id,
-        name: name ?? this.name,
-        rules: rules ?? this.rules,
-        cycle: cycle ?? this.cycle,
-        members: members ?? this.members,
-        meetings: meetings ?? this.meetings,
-        loans: loans ?? this.loans,
-        openingLoanFund: openingLoanFund ?? this.openingLoanFund,
-        openingSocial: openingSocial ?? this.openingSocial,
-        access: access ?? this.access,
-        audit: audit ?? this.audit,
-        brand: brand ?? this.brand,
-      );
+  }) => Group(
+    id: id,
+    name: name ?? this.name,
+    rules: rules ?? this.rules,
+    cycle: cycle ?? this.cycle,
+    members: members ?? this.members,
+    meetings: meetings ?? this.meetings,
+    loans: loans ?? this.loans,
+    openingLoanFund: openingLoanFund ?? this.openingLoanFund,
+    openingSocial: openingSocial ?? this.openingSocial,
+    access: access ?? this.access,
+    audit: audit ?? this.audit,
+    brand: brand ?? this.brand,
+  );
 
   /// Whether member [id] may [p]. Admins may do everything.
   bool can(String id, Perm p) => access.of(member(id).level).contains(p);
   bool isAdmin(String id) => member(id).level == Level.admin;
 }
-
 
 enum TermUnit { weeks, months }
 
@@ -343,7 +323,6 @@ class Term {
 /// Flat on the amount borrowed, for each month of the term.
 int chargeFor(int amount, int chargeBp, Term term) => amount * chargeBp * term.months ~/ 10000;
 
-
 enum IdState { missing, unchecked, checked }
 
 /// What the group knows of who a member is. Photos are file references: on the phone until synced, then in storage.
@@ -371,18 +350,30 @@ class Identity {
   /// The ID number with all but the last four hidden.
   String? get ninMasked => nin == null ? null : '${'•' * (nin!.length - 4)}${nin!.substring(nin!.length - 4)}';
 
-  Identity copyWith({String? nin, DateTime? born, String? lives, String? kin, String? kinPhone, String? photo, String? idFront, String? idBack, String? checkedBy, DateTime? checkedOn, bool uncheck = false}) => Identity(
-        nin: nin ?? this.nin,
-        born: born ?? this.born,
-        lives: lives ?? this.lives,
-        kin: kin ?? this.kin,
-        kinPhone: kinPhone ?? this.kinPhone,
-        photo: photo ?? this.photo,
-        idFront: idFront ?? this.idFront,
-        idBack: idBack ?? this.idBack,
-        checkedBy: uncheck ? null : (checkedBy ?? this.checkedBy),
-        checkedOn: uncheck ? null : (checkedOn ?? this.checkedOn),
-      );
+  Identity copyWith({
+    String? nin,
+    DateTime? born,
+    String? lives,
+    String? kin,
+    String? kinPhone,
+    String? photo,
+    String? idFront,
+    String? idBack,
+    String? checkedBy,
+    DateTime? checkedOn,
+    bool uncheck = false,
+  }) => Identity(
+    nin: nin ?? this.nin,
+    born: born ?? this.born,
+    lives: lives ?? this.lives,
+    kin: kin ?? this.kin,
+    kinPhone: kinPhone ?? this.kinPhone,
+    photo: photo ?? this.photo,
+    idFront: idFront ?? this.idFront,
+    idBack: idBack ?? this.idBack,
+    checkedBy: uncheck ? null : (checkedBy ?? this.checkedBy),
+    checkedOn: uncheck ? null : (checkedOn ?? this.checkedOn),
+  );
 }
 
 /// The group's own look: its colour, a short name for under the app icon, and its logo.

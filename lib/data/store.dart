@@ -38,7 +38,9 @@ class GroupStore extends Notifier<Group?> {
   void _log(AuditKind kind, String what, [String detail = '']) {
     final g = state;
     if (g == null) return;
-    state = g.copyWith(audit: append(g.audit, at: _now, by: _me, kind: kind, what: what, detail: detail));
+    state = g.copyWith(
+      audit: append(g.audit, at: _now, by: _me, kind: kind, what: what, detail: detail),
+    );
   }
 
   void _set(Group Function(Group) f) {
@@ -69,13 +71,17 @@ class GroupStore extends Notifier<Group?> {
     final repaid = m.repayments.values.fold(0, (s, x) => s + x);
     final fines = m.fines.fold(0, (s, f) => s + f.amount);
     final here = m.attendance.values.where((a) => a == Attend.present || a == Attend.late).length;
-    _log(AuditKind.meeting, 'Held meeting ${m.number}', [
-      '$here here',
-      'shares ${money(m.sharesBought * v)}',
-      if (repaid > 0) 'repaid ${money(repaid)}',
-      if (fines > 0) 'fines ${money(fines)}',
-      if (m.counted != null) 'counted ${money(m.counted!)}',
-    ].join(' · '));
+    _log(
+      AuditKind.meeting,
+      'Held meeting ${m.number}',
+      [
+        '$here here',
+        'shares ${money(m.sharesBought * v)}',
+        if (repaid > 0) 'repaid ${money(repaid)}',
+        if (fines > 0) 'fines ${money(fines)}',
+        if (m.counted != null) 'counted ${money(m.counted!)}',
+      ].join(' · '),
+    );
     for (final id in m.loansGiven) {
       final l = g.loan(id);
       _log(AuditKind.loan, 'Lent ${g.member(l.memberId).name} ${money(l.amount)}', '${l.term.label} · pays back ${money(l.total)} by ${day(l.due)}');
@@ -115,7 +121,18 @@ class GroupStore extends Notifier<Group?> {
   /// An officer has compared the ID card with the person.
   void checkIdentity(String memberId) {
     final m = state!.member(memberId);
-    _set((g) => g.copyWith(members: [for (final x in g.members) x.id == memberId ? x.copyWith(identity: x.identity.copyWith(checkedBy: _me, checkedOn: _now)) : x]));
+    _set(
+      (g) => g.copyWith(
+        members: [
+          for (final x in g.members)
+            x.id == memberId
+                ? x.copyWith(
+                    identity: x.identity.copyWith(checkedBy: _me, checkedOn: _now),
+                  )
+                : x,
+        ],
+      ),
+    );
     final nin = m.identity.nin!;
     _log(AuditKind.member, 'Checked ${m.name}\u2019s ID card', 'ID ending ${nin.substring(nin.length - 4)}');
   }
@@ -124,7 +141,15 @@ class GroupStore extends Notifier<Group?> {
     final m = state!.member(memberId);
     if (m.level == level) return;
     _set((g) => g.copyWith(members: [for (final x in g.members) x.id == memberId ? x.copyWith(level: level) : x]));
-    _log(AuditKind.access, '${m.name} is now ${level == Level.admin ? 'an admin' : level == Level.officer ? 'an officer' : 'a member'}', 'was ${m.level.label.toLowerCase()}');
+    _log(
+      AuditKind.access,
+      '${m.name} is now ${level == Level.admin
+          ? 'an admin'
+          : level == Level.officer
+          ? 'an officer'
+          : 'a member'}',
+      'was ${m.level.label.toLowerCase()}',
+    );
   }
 
   void setAccess(Level level, Perm p, bool on) {
@@ -145,11 +170,7 @@ class GroupStore extends Notifier<Group?> {
     if (name != null && name != g.name) _log(AuditKind.group, 'Renamed the group', '${g.name} → $name');
     if (brand != null) {
       final b = g.brand;
-      final changes = [
-        if (brand.colour != b.colour) 'colour',
-        if (brand.shortName != b.shortName) 'name under the icon',
-        if (brand.logo != b.logo) 'logo',
-      ];
+      final changes = [if (brand.colour != b.colour) 'colour', if (brand.shortName != b.shortName) 'name under the icon', if (brand.logo != b.logo) 'logo'];
       if (changes.isNotEmpty) _log(AuditKind.group, 'Changed the group\u2019s look', changes.join(' · '));
     }
   }
@@ -158,17 +179,17 @@ class GroupStore extends Notifier<Group?> {
 String _roles(Member m) => m.roles.isEmpty ? 'member' : m.roles.map((r) => r.label.toLowerCase()).join(', ');
 
 List<String> _ruleChanges(Rules a, Rules b) => [
-      if (a.shareValue != b.shareValue) 'a share ${money(a.shareValue)} → ${money(b.shareValue)}',
-      if (a.maxShares != b.maxShares) 'most shares ${a.maxShares} → ${b.maxShares}',
-      if (a.socialFund != b.socialFund) 'social fund ${money(a.socialFund)} → ${money(b.socialFund)}',
-      if (a.chargeBp != b.chargeBp) 'service charge ${pct(a.chargeBp)} → ${pct(b.chargeBp)} a month',
-      if (a.loanTimes != b.loanTimes) 'borrow up to ${a.loanTimes}× → ${b.loanTimes}× savings',
-      if (a.maxTerm != b.maxTerm) 'longest loan ${a.maxTerm?.label ?? 'no limit'} → ${b.maxTerm?.label ?? 'no limit'}',
-      if (a.loanEvery != b.loanEvery) 'loans every ${a.loanEvery} → ${b.loanEvery} meetings',
-      if (a.lateFine != b.lateFine) 'late fine ${money(a.lateFine)} → ${money(b.lateFine)}',
-      if (a.absentFine != b.absentFine) 'absence fine ${money(a.absentFine)} → ${money(b.absentFine)}',
-      if (a.weekday != b.weekday) 'meets ${weekdayName(a.weekday)} → ${weekdayName(b.weekday)}',
-    ];
+  if (a.shareValue != b.shareValue) 'a share ${money(a.shareValue)} → ${money(b.shareValue)}',
+  if (a.maxShares != b.maxShares) 'most shares ${a.maxShares} → ${b.maxShares}',
+  if (a.socialFund != b.socialFund) 'social fund ${money(a.socialFund)} → ${money(b.socialFund)}',
+  if (a.chargeBp != b.chargeBp) 'service charge ${pct(a.chargeBp)} → ${pct(b.chargeBp)} a month',
+  if (a.loanTimes != b.loanTimes) 'borrow up to ${a.loanTimes}× → ${b.loanTimes}× savings',
+  if (a.maxTerm != b.maxTerm) 'longest loan ${a.maxTerm?.label ?? 'no limit'} → ${b.maxTerm?.label ?? 'no limit'}',
+  if (a.loanEvery != b.loanEvery) 'loans every ${a.loanEvery} → ${b.loanEvery} meetings',
+  if (a.lateFine != b.lateFine) 'late fine ${money(a.lateFine)} → ${money(b.lateFine)}',
+  if (a.absentFine != b.absentFine) 'absence fine ${money(a.absentFine)} → ${money(b.absentFine)}',
+  if (a.weekday != b.weekday) 'meets ${weekdayName(a.weekday)} → ${weekdayName(b.weekday)}',
+];
 
 final groupProvider = NotifierProvider<GroupStore, Group?>(GroupStore.new);
 

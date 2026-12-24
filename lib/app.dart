@@ -17,6 +17,7 @@ import 'features/rules.dart';
 import 'features/setup.dart';
 import 'features/shareout.dart';
 import 'features/welcome.dart';
+import 'features/sidebar.dart';
 import 'ui/kit.dart';
 import 'ui/theme.dart';
 
@@ -27,14 +28,14 @@ final routerProvider = Provider<GoRouter>((ref) {
   ref.listen(groupProvider, (_, _) => listen.value++);
   ref.onDispose(listen.dispose);
   CustomTransitionPage<void> modal(Widget child, GoRouterState s) => CustomTransitionPage(
-        key: s.pageKey,
-        fullscreenDialog: true,
-        child: child,
-        transitionsBuilder: (context, a, _, child) => SlideTransition(
-          position: Tween(begin: const Offset(0, 1), end: Offset.zero).animate(CurvedAnimation(parent: a, curve: Curves.easeOutCubic, reverseCurve: Curves.easeInCubic)),
-          child: child,
-        ),
-      );
+    key: s.pageKey,
+    fullscreenDialog: true,
+    child: child,
+    transitionsBuilder: (context, a, _, child) => SlideTransition(
+      position: Tween(begin: const Offset(0, 1), end: Offset.zero).animate(CurvedAnimation(parent: a, curve: Curves.easeOutCubic, reverseCurve: Curves.easeInCubic)),
+      child: child,
+    ),
+  );
   return GoRouter(
     navigatorKey: rootKey,
     initialLocation: '/',
@@ -55,26 +56,66 @@ final routerProvider = Provider<GoRouter>((ref) {
       GoRoute(path: '/access', parentNavigatorKey: rootKey, builder: (_, _) => const AccessScreen()),
       GoRoute(path: '/audit', parentNavigatorKey: rootKey, builder: (_, _) => const AuditScreen()),
       GoRoute(path: '/look', parentNavigatorKey: rootKey, builder: (_, _) => const LookScreen()),
+      // On a computer the admin pages sit beside the sidebar instead of over it.
       StatefulShellRoute.indexedStack(
-        builder: (context, state, shell) => Shell(shell: shell),
+        builder: (context, state, shell) => Shell(shell: shell, location: state.uri.path),
         branches: [
-          StatefulShellBranch(routes: [
-            GoRoute(path: '/', builder: (_, _) => const HomeScreen(), routes: [
-              GoRoute(path: 'meetings', builder: (_, _) => const MeetingsScreen(), routes: [
-                GoRoute(path: ':n', builder: (_, s) => MeetingRecordScreen(number: int.parse(s.pathParameters['n']!))),
-              ]),
-            ]),
-          ]),
-          StatefulShellBranch(routes: [
-            GoRoute(path: '/members', builder: (_, _) => const MembersScreen(), routes: [
-              GoRoute(path: ':id', builder: (_, s) => MemberScreen(id: s.pathParameters['id']!)),
-            ]),
-          ]),
-          StatefulShellBranch(routes: [
-            GoRoute(path: '/loans', builder: (_, _) => const LoansScreen(), routes: [
-              GoRoute(path: ':id', builder: (_, s) => LoanScreen(id: s.pathParameters['id']!)),
-            ]),
-          ]),
+          StatefulShellBranch(
+            routes: [
+              GoRoute(
+                path: '/',
+                builder: (_, _) => const HomeScreen(),
+                routes: [
+                  GoRoute(
+                    path: 'meetings',
+                    builder: (_, _) => const MeetingsScreen(),
+                    routes: [
+                      GoRoute(
+                        path: ':n',
+                        builder: (_, s) => MeetingRecordScreen(number: int.parse(s.pathParameters['n']!)),
+                      ),
+                    ],
+                  ),
+                ],
+              ),
+            ],
+          ),
+          StatefulShellBranch(
+            routes: [
+              GoRoute(
+                path: '/members',
+                builder: (_, _) => const MembersScreen(),
+                routes: [
+                  GoRoute(
+                    path: ':id',
+                    builder: (_, s) => MemberScreen(id: s.pathParameters['id']!),
+                  ),
+                ],
+              ),
+            ],
+          ),
+          StatefulShellBranch(
+            routes: [
+              GoRoute(
+                path: '/loans',
+                builder: (_, _) => const LoansScreen(),
+                routes: [
+                  GoRoute(
+                    path: ':id',
+                    builder: (_, s) => LoanScreen(id: s.pathParameters['id']!),
+                  ),
+                ],
+              ),
+            ],
+          ),
+          StatefulShellBranch(
+            routes: [
+              GoRoute(path: '/desk/settings', builder: (_, _) => const RulesScreen()),
+              GoRoute(path: '/desk/access', builder: (_, _) => const AccessScreen()),
+              GoRoute(path: '/desk/audit', builder: (_, _) => const AuditScreen()),
+              GoRoute(path: '/desk/look', builder: (_, _) => const LookScreen()),
+            ],
+          ),
         ],
       ),
     ],
@@ -83,21 +124,35 @@ final routerProvider = Provider<GoRouter>((ref) {
 
 /// The three tabs: Group, Members, Loans.
 class Shell extends StatelessWidget {
-  const Shell({super.key, required this.shell});
+  const Shell({super.key, required this.shell, this.location = '/'});
   final StatefulNavigationShell shell;
+  final String location;
 
   static const tabs = [(Ic.home, 'Group'), (Ic.people, 'Members'), (Ic.loans, 'Loans')];
 
   @override
   Widget build(BuildContext context) {
     final c = context.c;
+    if (isWide(context)) {
+      return Scaffold(
+        backgroundColor: c.bg,
+        body: Row(
+          children: [
+            Sidebar(location: location),
+            Container(width: 1, color: c.line),
+            Expanded(child: shell),
+          ],
+        ),
+      );
+    }
+    final at = shell.currentIndex.clamp(0, tabs.length - 1);
     void go(int i) => shell.goBranch(i, initialLocation: i == shell.currentIndex);
     if (context.ios) {
       return Scaffold(
         backgroundColor: c.bg,
         body: shell,
         bottomNavigationBar: CupertinoTabBar(
-          currentIndex: shell.currentIndex,
+          currentIndex: at,
           onTap: go,
           activeColor: c.primary,
           inactiveColor: c.outline,
@@ -105,7 +160,10 @@ class Shell extends StatelessWidget {
           border: Border(top: BorderSide(color: c.line, width: .5)),
           items: [
             for (final (i, (ic, label)) in tabs.indexed)
-              BottomNavigationBarItem(icon: AppIcon(ic, on: i == shell.currentIndex, size: 26), label: label),
+              BottomNavigationBarItem(
+                icon: AppIcon(ic, on: i == at, size: 26),
+                label: label,
+              ),
           ],
         ),
       );
@@ -114,13 +172,18 @@ class Shell extends StatelessWidget {
       backgroundColor: c.bg,
       body: shell,
       bottomNavigationBar: NavigationBar(
-        selectedIndex: shell.currentIndex,
+        selectedIndex: at,
         onDestinationSelected: go,
         backgroundColor: c.card,
         indicatorColor: c.mint,
         surfaceTintColor: Colors.transparent,
         destinations: [
-          for (final (ic, label) in tabs) NavigationDestination(icon: AppIcon(ic), selectedIcon: AppIcon(ic, on: true, color: c.onMint), label: label),
+          for (final (ic, label) in tabs)
+            NavigationDestination(
+              icon: AppIcon(ic),
+              selectedIcon: AppIcon(ic, on: true, color: c.onMint),
+              label: label,
+            ),
         ],
       ),
     );

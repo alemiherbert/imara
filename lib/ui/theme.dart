@@ -152,15 +152,15 @@ class Type extends ThemeExtension<Type> {
 
   static Type android(Color text, Color muted, Color primary) {
     TextStyle s(double size, double height, int weight, {Color? color, double width = 100, List<FontFeature> features = const []}) => TextStyle(
-          fontFamily: flex,
-          fontSize: size,
-          height: height / size,
-          letterSpacing: 0,
-          color: color ?? text,
-          fontWeight: FontWeight.values[(weight ~/ 100) - 1],
-          fontVariations: [FontVariation('wght', weight.toDouble()), if (width != 100) FontVariation('wdth', width)],
-          fontFeatures: features,
-        );
+      fontFamily: flex,
+      fontSize: size,
+      height: height / size,
+      letterSpacing: 0,
+      color: color ?? text,
+      fontWeight: FontWeight.values[(weight ~/ 100) - 1],
+      fontVariations: [FontVariation('wght', weight.toDouble()), if (width != 100) FontVariation('wdth', width)],
+      fontFeatures: features,
+    );
     return Type(
       largeTitle: s(24, 32, 600),
       title: s(22, 28, 600),
@@ -216,7 +216,13 @@ Palette paletteFor(Brightness b, int? colour) {
   final s = ColorScheme.fromSeed(seedColor: Color(colour), brightness: b, dynamicSchemeVariant: DynamicSchemeVariant.tonalSpot);
   final light = b == Brightness.light;
   return Palette(
-    bg: base.bg, card: base.card, raised: base.raised, line: base.line, outline: base.outline, text: base.text, muted: base.muted,
+    bg: base.bg,
+    card: base.card,
+    raised: base.raised,
+    line: base.line,
+    outline: base.outline,
+    text: base.text,
+    muted: base.muted,
     primary: s.primary,
     onPrimary: s.onPrimary,
     hero: light ? s.primary : s.primaryContainer,
@@ -224,8 +230,11 @@ Palette paletteFor(Brightness b, int? colour) {
     heroSoft: light ? s.inversePrimary : s.primary,
     mint: light ? s.primaryContainer.withValues(alpha: .7) : s.primaryContainer,
     onMint: s.onPrimaryContainer,
-    brass: base.brass, onBrass: base.onBrass,
-    danger: base.danger, dangerSoft: base.dangerSoft, onDangerSoft: base.onDangerSoft,
+    brass: base.brass,
+    onBrass: base.onBrass,
+    danger: base.danger,
+    dangerSoft: base.dangerSoft,
+    onDangerSoft: base.onDangerSoft,
   );
 }
 
@@ -268,10 +277,7 @@ ThemeData buildTheme(Brightness b, TargetPlatform platform, {int? colour}) {
     splashFactory: ios ? NoSplash.splashFactory : InkSparkle.splashFactory,
     extensions: [p, type],
     textTheme: base.textTheme.apply(bodyColor: p.text, displayColor: p.text),
-    pageTransitionsTheme: const PageTransitionsTheme(builders: {
-      TargetPlatform.iOS: CupertinoPageTransitionsBuilder(),
-      TargetPlatform.android: PredictiveBackPageTransitionsBuilder(),
-    }),
+    pageTransitionsTheme: const PageTransitionsTheme(builders: {TargetPlatform.iOS: CupertinoPageTransitionsBuilder(), TargetPlatform.android: PredictiveBackPageTransitionsBuilder()}),
     cupertinoOverrideTheme: CupertinoThemeData(
       brightness: b,
       primaryColor: p.primary,
@@ -288,10 +294,11 @@ ThemeData buildTheme(Brightness b, TargetPlatform platform, {int? colour}) {
         tabLabelTextStyle: type.label.copyWith(inherit: false, fontSize: 10, letterSpacing: .1),
       ),
     ),
-    snackBarTheme: SnackBarThemeData(behavior: SnackBarBehavior.floating, backgroundColor: p.text, contentTextStyle: type.support.copyWith(color: p.bg)),
-    inputDecorationTheme: InputDecorationTheme(
-      border: OutlineInputBorder(borderRadius: BorderRadius.circular(8)),
-      filled: false,
+    snackBarTheme: SnackBarThemeData(
+      behavior: SnackBarBehavior.floating,
+      backgroundColor: p.text,
+      contentTextStyle: type.support.copyWith(color: p.bg),
     ),
+    inputDecorationTheme: InputDecorationTheme(border: OutlineInputBorder(borderRadius: BorderRadius.circular(8)), filled: false),
   );
 }

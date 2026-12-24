@@ -13,9 +13,11 @@ import 'package:material_ui/material_ui.dart';
 
 import 'package:imara/app.dart';
 import 'package:imara/data/store.dart';
+import 'package:imara/domain/access.dart';
 import 'package:imara/domain/draft.dart';
 import 'package:imara/domain/ledger.dart';
 import 'package:imara/domain/model.dart';
+import 'package:imara/ui/kit.dart';
 import 'package:imara/ui/theme.dart';
 
 Future<void> shoot(WidgetTester tester, String file) => tester.runAsync(() async {
@@ -127,6 +129,23 @@ void main() {
         await at('/meetings/12', '08-meeting-record');
         await at('/shareout', '09-shareout');
         await at('/rules', '10-rules');
+        await at('/access', '24-access');
+        await at('/audit', '25-audit');
+        await at('/look', '26-look');
+
+        // A member's ID details, and the form that captures them.
+        router.push('/members/m17');
+        await tester.pumpAndSettle();
+        await tester.drag(find.byType(CustomScrollView).last, const Offset(0, -260));
+        await tester.pumpAndSettle();
+        await shoot(tester, '$dir/27-member-id.png');
+        await tester.tap(find.byWidgetPredicate((w) => w is BarAction && w.tooltip == 'Edit'));
+        await tester.pumpAndSettle();
+        await shoot(tester, '$dir/28-member-form.png');
+        Navigator.of(tester.element(find.byType(Scrollable).last)).pop();
+        await tester.pumpAndSettle();
+        router.pop();
+        await tester.pumpAndSettle();
 
         // The meeting, step by step.
         final g = container.read(groupProvider)!;
@@ -158,13 +177,74 @@ void main() {
         store.set(d.copyWith(step: steps.indexOf(Stage.loans)));
         await tester.pumpAndSettle();
         await sheet('Give a loan', '21-sheet-pick-member', then: 'Achieng Grace', thenName: '22-sheet-loan');
+        // Any loan length: the Other chip.
+        await tester.tap(find.text('Give a loan').last);
+        await tester.pumpAndSettle();
+        await tester.tap(find.text('Achieng Grace').last);
+        await tester.pumpAndSettle();
+        await tester.tap(find.text('Other').last);
+        await tester.pumpAndSettle();
+        await shoot(tester, '$dir/29-sheet-term.png');
+        Navigator.of(tester.element(find.byType(Scrollable).last)).pop();
+        await tester.pumpAndSettle();
+        Navigator.of(tester.element(find.byType(Scrollable).last)).pop();
+        await tester.pumpAndSettle();
         store.set(d.copyWith(step: steps.indexOf(Stage.repay)));
         await tester.pumpAndSettle();
         await sheet('Apio Betty', '23-sheet-amount');
         router.pop();
         await tester.pumpAndSettle();
         await shoot(tester, '$dir/20-home-in-progress.png');
+
+        // What an ordinary member sees.
+        store.discard();
+        final gg = container.read(groupProvider)!;
+        final member = gg.members.firstWhere((m) => m.level == Level.member && gg.openLoanOf(m.id) != null);
+        container.read(sessionProvider.notifier).signIn(member.id);
+        await at('/', '30-member-home', push: false);
+        await at('/members', '31-member-members', push: false);
+        await at('/loans', '32-member-loans', push: false);
+        router.go('/');
+        await tester.pumpAndSettle();
       });
     }
+  }
+
+  // The admin's computer screen.
+  for (final b in [Brightness.light, Brightness.dark]) {
+    testWidgets('desk-${b.name}', (tester) async {
+      await loadFonts();
+      tester.platformDispatcher.platformBrightnessTestValue = b;
+      tester.view.devicePixelRatio = 1.5;
+      tester.view.physicalSize = const Size(1440, 900) * 1.5;
+      addTearDown(() {
+        tester.view.reset();
+        tester.platformDispatcher.clearAllTestValues();
+      });
+      final container = ProviderContainer(overrides: [todayProvider.overrideWithValue(today)]);
+      addTearDown(container.dispose);
+      await tester.pumpWidget(UncontrolledProviderScope(container: container, child: const ImaraApp(platform: TargetPlatform.android)));
+      await tester.pumpAndSettle();
+      container.read(groupProvider.notifier).openDemo();
+      await tester.pumpAndSettle();
+      final router = container.read(routerProvider);
+      final dir = 'build/shots/desk-${b.name}';
+      for (final (path, name) in [
+        ('/', '01-home'),
+        ('/members', '02-members'),
+        ('/loans', '03-loans'),
+        ('/desk/audit', '04-audit'),
+        ('/desk/access', '05-access'),
+        ('/desk/look', '06-look'),
+        ('/desk/settings', '07-settings'),
+      ]) {
+        router.go(path);
+        await tester.pumpAndSettle();
+        await shoot(tester, '$dir/$name.png');
+      }
+      router.push('/members/m17');
+      await tester.pumpAndSettle();
+      await shoot(tester, '$dir/08-member.png');
+    });
   }
 }

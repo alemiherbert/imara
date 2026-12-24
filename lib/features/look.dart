@@ -57,70 +57,97 @@ class _LookScreenState extends ConsumerState<LookScreen> {
     return AppPage(
       title: 'Name, colours and logo',
       slivers: [
-        box(Padding(
-          padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
-          child: _Preview(palette: p, name: name.text.trim().isEmpty ? g.name : name.text.trim(), short: short.text.trim(), logo: logo, fund: g.rules.currency.format(4870000)),
-        )),
-        box(Padding(
-          padding: const EdgeInsets.fromLTRB(16, 24, 16, 0),
-          child: Column(children: [
-            Field(label: 'Group name', controller: name, maxLength: Limits.name, capitalize: TextCapitalization.words, onChanged: (_) => setState(() {})),
-            const SizedBox(height: 16),
-            Field(label: 'Name under the app icon', hint: 'Up to 12 letters', controller: short, maxLength: 12, capitalize: TextCapitalization.words, onChanged: (_) => setState(() {})),
-          ]),
-        )),
-        box(Section(title: 'Colour', children: [
+        box(
           Padding(
-            padding: const EdgeInsets.fromLTRB(16, 16, 16, 16),
-            child: Wrap(spacing: 14, runSpacing: 14, children: [
-              for (final (value, label) in brandColours)
-                Semantics(
-                  label: label,
-                  selected: value == colour,
-                  button: true,
-                  child: GestureDetector(
-                    onTap: () {
-                      tick();
-                      setState(() => colour = value);
-                    },
-                    child: Container(
-                      width: 44,
-                      height: 44,
-                      decoration: BoxDecoration(
-                        color: paletteFor(Theme.of(context).brightness, value).primary,
-                        shape: BoxShape.circle,
-                        border: Border.all(color: value == colour ? c.text : Colors.transparent, width: 2.5, strokeAlign: BorderSide.strokeAlignOutside),
+            padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
+            child: _Preview(palette: p, name: name.text.trim().isEmpty ? g.name : name.text.trim(), short: short.text.trim(), logo: logo, fund: g.rules.currency.format(4870000)),
+          ),
+        ),
+        box(
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 24, 16, 0),
+            child: Column(
+              children: [
+                Field(label: 'Group name', controller: name, maxLength: Limits.name, capitalize: TextCapitalization.words, onChanged: (_) => setState(() {})),
+                const SizedBox(height: 16),
+                Field(label: 'Name under the app icon', hint: 'Up to 12 letters', controller: short, maxLength: 12, capitalize: TextCapitalization.words, onChanged: (_) => setState(() {})),
+              ],
+            ),
+          ),
+        ),
+        box(
+          Section(
+            title: 'Colour',
+            children: [
+              Padding(
+                padding: const EdgeInsets.fromLTRB(16, 16, 16, 16),
+                child: Wrap(
+                  spacing: 14,
+                  runSpacing: 14,
+                  children: [
+                    for (final (value, label) in brandColours)
+                      Semantics(
+                        label: label,
+                        selected: value == colour,
+                        button: true,
+                        child: GestureDetector(
+                          onTap: () {
+                            tick();
+                            setState(() => colour = value);
+                          },
+                          child: Container(
+                            width: 44,
+                            height: 44,
+                            decoration: BoxDecoration(
+                              color: paletteFor(Theme.of(context).brightness, value).primary,
+                              shape: BoxShape.circle,
+                              border: Border.all(color: value == colour ? c.text : Colors.transparent, width: 2.5, strokeAlign: BorderSide.strokeAlignOutside),
+                            ),
+                            child: value == colour ? Icon(Icons.check, size: 22, color: paletteFor(Theme.of(context).brightness, value).onPrimary) : null,
+                          ),
+                        ),
                       ),
-                      child: value == colour ? Icon(Icons.check, size: 22, color: paletteFor(Theme.of(context).brightness, value).onPrimary) : null,
-                    ),
-                  ),
+                  ],
                 ),
-            ]),
+              ),
+            ],
           ),
-        ])),
-        box(Section(title: 'Logo', children: [
-          Tile(
-            leading: _Logo(palette: p, logo: logo, name: name.text, size: 40),
-            title: logo == null ? 'Add a logo' : 'Change the logo',
-            subtitle: logo == null ? 'Until then, the group\u2019s initials' : 'A square picture works best',
-            onTap: _pickLogo,
+        ),
+        box(
+          Section(
+            title: 'Logo',
+            children: [
+              Tile(
+                leading: _Logo(palette: p, logo: logo, name: name.text, size: 40),
+                title: logo == null ? 'Add a logo' : 'Change the logo',
+                subtitle: logo == null ? 'Until then, the group\u2019s initials' : 'A square picture works best',
+                onTap: _pickLogo,
+              ),
+              if (logo != null) Tile(dense: true, title: 'Use initials instead', onTap: () => setState(() => logo = null)),
+            ],
           ),
-          if (logo != null) Tile(dense: true, title: 'Use initials instead', onTap: () => setState(() => logo = null)),
-        ])),
-        box(Padding(
-          padding: const EdgeInsets.fromLTRB(32, 12, 32, 0),
-          child: Text('Every member\u2019s app takes this look. The icon on the phone\u2019s home screen changes when the group has its own app in the store.', style: t.support),
-        )),
+        ),
+        box(
+          Padding(
+            padding: const EdgeInsets.fromLTRB(32, 12, 32, 0),
+            child: Text('Every member\u2019s app takes this look. The icon on the phone\u2019s home screen changes when the group has its own app in the store.', style: t.support),
+          ),
+        ),
       ],
-      bottom: MainButton('Save', onTap: !ok
-          ? null
-          : () {
-              ref.read(groupProvider.notifier).setLook(
-                    name: name.text.trim(),
-                    brand: Brand(colour: colour, shortName: short.text.trim(), logo: logo),
-                  );
-              Navigator.of(context).maybePop();
-            }),
+      bottom: MainButton(
+        'Save',
+        onTap: !ok
+            ? null
+            : () {
+                ref
+                    .read(groupProvider.notifier)
+                    .setLook(
+                      name: name.text.trim(),
+                      brand: Brand(colour: colour, shortName: short.text.trim(), logo: logo),
+                    );
+                Navigator.of(context).maybePop();
+              },
+      ),
     );
   }
 }
@@ -141,11 +168,17 @@ class _Logo extends StatelessWidget {
     final initials = Container(
       color: palette.hero,
       alignment: Alignment.center,
-      child: Text(groupInitials(name ?? ''), style: context.t.title.copyWith(color: palette.onHero, fontSize: size * .38, fontWeight: FontWeight.w700, height: 1)),
+      child: Text(
+        groupInitials(name ?? ''),
+        style: context.t.title.copyWith(color: palette.onHero, fontSize: size * .38, fontWeight: FontWeight.w700, height: 1),
+      ),
     );
     return ClipRRect(
       borderRadius: BorderRadius.circular(radius ?? size / 2),
-      child: SizedBox.square(dimension: size, child: logo == null ? initials : RefImage(logo!, placeholder: initials)),
+      child: SizedBox.square(
+        dimension: size,
+        child: logo == null ? initials : RefImage(logo!, placeholder: initials),
+      ),
     );
   }
 }
@@ -162,32 +195,60 @@ class _Preview extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.all(20),
       decoration: BoxDecoration(color: context.ios ? c.raised : c.card, borderRadius: BorderRadius.circular(context.ios ? 20 : 28)),
-      child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        Column(children: [
-          _Logo(palette: palette, logo: logo, name: name, size: 64, radius: context.ios ? 15 : 20),
-          const SizedBox(height: 6),
-          SizedBox(width: 76, child: Text(short.isEmpty ? ' ' : short, style: t.label.copyWith(color: c.text), textAlign: TextAlign.center, maxLines: 1, overflow: TextOverflow.ellipsis)),
-        ]),
-        const SizedBox(width: 20),
-        Expanded(
-          child: Container(
-            padding: const EdgeInsets.all(14),
-            decoration: BoxDecoration(color: palette.hero, borderRadius: BorderRadius.circular(16)),
-            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              Text(name, style: t.label.copyWith(color: palette.onHero.withValues(alpha: .85)), maxLines: 1, overflow: TextOverflow.ellipsis),
-              const SizedBox(height: 2),
-              FitText(fund, style: t.title.copyWith(color: palette.onHero, fontWeight: FontWeight.w600)),
-              const SizedBox(height: 10),
-              Container(
-                height: 28,
-                alignment: Alignment.center,
-                decoration: BoxDecoration(color: palette.heroSoft.withValues(alpha: .35), borderRadius: BorderRadius.circular(14)),
-                child: Text('Start meeting', style: t.label.copyWith(color: palette.onHero, fontWeight: FontWeight.w600)),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Column(
+            children: [
+              _Logo(palette: palette, logo: logo, name: name, size: 64, radius: context.ios ? 15 : 20),
+              const SizedBox(height: 6),
+              SizedBox(
+                width: 76,
+                child: Text(
+                  short.isEmpty ? ' ' : short,
+                  style: t.label.copyWith(color: c.text),
+                  textAlign: TextAlign.center,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                ),
               ),
-            ]),
+            ],
           ),
-        ),
-      ]),
+          const SizedBox(width: 20),
+          Expanded(
+            child: Container(
+              padding: const EdgeInsets.all(14),
+              decoration: BoxDecoration(color: palette.hero, borderRadius: BorderRadius.circular(16)),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    name,
+                    style: t.label.copyWith(color: palette.onHero.withValues(alpha: .85)),
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                  ),
+                  const SizedBox(height: 2),
+                  FitText(
+                    fund,
+                    style: t.title.copyWith(color: palette.onHero, fontWeight: FontWeight.w600),
+                  ),
+                  const SizedBox(height: 10),
+                  Container(
+                    height: 28,
+                    alignment: Alignment.center,
+                    decoration: BoxDecoration(color: palette.heroSoft.withValues(alpha: .35), borderRadius: BorderRadius.circular(14)),
+                    child: Text(
+                      'Start meeting',
+                      style: t.label.copyWith(color: palette.onHero, fontWeight: FontWeight.w600),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ],
+      ),
     );
   }
 }
@@ -202,4 +263,3 @@ class GroupMark extends ConsumerWidget {
     return _Logo(palette: context.c, logo: g.brand.logo, name: g.name, size: size, radius: size * .28);
   }
 }
-

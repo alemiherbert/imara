@@ -41,23 +41,29 @@ class Field extends StatelessWidget {
     final c = context.c, t = context.t;
     final fmt = [if (maxLength != null) LengthLimitingTextInputFormatter(maxLength), ...?formatters];
     if (context.ios) {
-      return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        Padding(padding: const EdgeInsets.fromLTRB(4, 0, 4, 6), child: Text(label, style: t.label)),
-        CupertinoTextField(
-          controller: controller,
-          placeholder: hint,
-          keyboardType: keyboard,
-          inputFormatters: fmt,
-          autofocus: autofocus,
-          onChanged: onChanged,
-          textCapitalization: capitalize,
-          style: t.body,
-          placeholderStyle: t.body.copyWith(color: c.outline),
-          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 13),
-          decoration: BoxDecoration(color: c.raised, borderRadius: BorderRadius.circular(12)),
-          cursorColor: c.primary,
-        ),
-      ]);
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Padding(
+            padding: const EdgeInsets.fromLTRB(4, 0, 4, 6),
+            child: Text(label, style: t.label),
+          ),
+          CupertinoTextField(
+            controller: controller,
+            placeholder: hint,
+            keyboardType: keyboard,
+            inputFormatters: fmt,
+            autofocus: autofocus,
+            onChanged: onChanged,
+            textCapitalization: capitalize,
+            style: t.body,
+            placeholderStyle: t.body.copyWith(color: c.outline),
+            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 13),
+            decoration: BoxDecoration(color: c.raised, borderRadius: BorderRadius.circular(12)),
+            cursorColor: c.primary,
+          ),
+        ],
+      );
     }
     return TextField(
       controller: controller,
@@ -109,13 +115,22 @@ class AmountField extends StatelessWidget {
             style: style,
             cursorColor: c.primary,
             enableInteractiveSelection: false,
-            decoration: InputDecoration(border: InputBorder.none, isCollapsed: true, hintText: '0', hintStyle: style.copyWith(color: c.line)),
+            decoration: InputDecoration(
+              border: InputBorder.none,
+              isCollapsed: true,
+              hintText: '0',
+              hintStyle: style.copyWith(color: c.line),
+            ),
           );
-    return Row(crossAxisAlignment: context.ios ? CrossAxisAlignment.center : CrossAxisAlignment.baseline, textBaseline: TextBaseline.alphabetic, children: [
-      Text(currency.code, style: t.headline.copyWith(color: c.outline)),
-      const SizedBox(width: 10),
-      Expanded(child: field),
-    ]);
+    return Row(
+      crossAxisAlignment: context.ios ? CrossAxisAlignment.center : CrossAxisAlignment.baseline,
+      textBaseline: TextBaseline.alphabetic,
+      children: [
+        Text(currency.code, style: t.headline.copyWith(color: c.outline)),
+        const SizedBox(width: 10),
+        Expanded(child: field),
+      ],
+    );
   }
 }
 
@@ -130,8 +145,11 @@ Future<int?> askAmount(
   List<(String, int)> quick = const [],
   String action = 'Done',
   bool allowZero = true,
-}) =>
-    showSheet<int>(context, title: title, builder: (ctx) => _AmountSheet(currency: currency, initial: initial, max: max, note: note, quick: quick, action: action, allowZero: allowZero));
+}) => showSheet<int>(
+  context,
+  title: title,
+  builder: (ctx) => _AmountSheet(currency: currency, initial: initial, max: max, note: note, quick: quick, action: action, allowZero: allowZero),
+);
 
 class _AmountSheet extends StatefulWidget {
   const _AmountSheet({required this.currency, this.initial, this.max, this.note, required this.quick, required this.action, required this.allowZero});
@@ -163,26 +181,38 @@ class _AmountSheetState extends State<_AmountSheet> {
     final ok = !over && (widget.allowZero || v > 0);
     return Padding(
       padding: const EdgeInsets.fromLTRB(24, 16, 24, 16),
-      child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, mainAxisSize: MainAxisSize.min, children: [
-        AmountField(controller: ctl, currency: widget.currency, onChanged: (_) => setState(() {})),
-        const SizedBox(height: 6),
-        Text(
-          over ? 'More than ${money(widget.max!, decimals: widget.currency.decimals)}' : widget.note ?? '',
-          style: t.support.copyWith(color: over ? c.danger : null),
-        ),
-        if (widget.quick.isNotEmpty) ...[
-          const SizedBox(height: 16),
-          Wrap(spacing: 8, runSpacing: 8, children: [
-            for (final (label, amount) in widget.quick)
-              _Chip(label: label, selected: v == amount, onTap: () {
-                tick();
-                setState(() => ctl.text = amountToType(amount, decimals: widget.currency.decimals));
-              }),
-          ]),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          AmountField(controller: ctl, currency: widget.currency, onChanged: (_) => setState(() {})),
+          const SizedBox(height: 6),
+          Text(
+            over ? 'More than ${money(widget.max!, decimals: widget.currency.decimals)}' : widget.note ?? '',
+            style: t.support.copyWith(color: over ? c.danger : null),
+          ),
+          if (widget.quick.isNotEmpty) ...[
+            const SizedBox(height: 16),
+            Wrap(
+              spacing: 8,
+              runSpacing: 8,
+              children: [
+                for (final (label, amount) in widget.quick)
+                  _Chip(
+                    label: label,
+                    selected: v == amount,
+                    onTap: () {
+                      tick();
+                      setState(() => ctl.text = amountToType(amount, decimals: widget.currency.decimals));
+                    },
+                  ),
+              ],
+            ),
+          ],
+          const SizedBox(height: 24),
+          MainButton(widget.action, onTap: ok ? () => Navigator.pop(context, v) : null),
         ],
-        const SizedBox(height: 24),
-        MainButton(widget.action, onTap: ok ? () => Navigator.pop(context, v) : null),
-      ]),
+      ),
     );
   }
 }
@@ -203,7 +233,10 @@ class _Chip extends StatelessWidget {
         onTap: onTap,
         child: Padding(
           padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
-          child: Text(label, style: t.support.copyWith(color: selected ? c.onMint : c.text, fontWeight: FontWeight.w500)),
+          child: Text(
+            label,
+            style: t.support.copyWith(color: selected ? c.onMint : c.text, fontWeight: FontWeight.w500),
+          ),
         ),
       ),
     );
@@ -217,24 +250,23 @@ class ChipRow<T> extends StatelessWidget {
   final T? value;
   final ValueChanged<T> onChanged;
   @override
-  Widget build(BuildContext context) => Wrap(spacing: 8, runSpacing: 8, children: [
-        for (final (v, l) in options) _Chip(label: l, selected: v == value, onTap: () => onChanged(v)),
-      ]);
+  Widget build(BuildContext context) => Wrap(
+    spacing: 8,
+    runSpacing: 8,
+    children: [for (final (v, l) in options) _Chip(label: l, selected: v == value, onTap: () => onChanged(v))],
+  );
 }
 
 /// Picks one member from a list in a sheet. Members that can't be picked are greyed with the reason.
-Future<Member?> pickMember(
-  BuildContext context, {
-  required String title,
-  required List<Member> members,
-  String? Function(Member)? subtitle,
-  String? Function(Member)? blocked,
-}) =>
-    showSheet<Member>(context, title: title, builder: (ctx) {
-      final c = ctx.c;
-      return Padding(
-        padding: const EdgeInsets.only(bottom: 24),
-        child: Section(children: [
+Future<Member?> pickMember(BuildContext context, {required String title, required List<Member> members, String? Function(Member)? subtitle, String? Function(Member)? blocked}) => showSheet<Member>(
+  context,
+  title: title,
+  builder: (ctx) {
+    final c = ctx.c;
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 24),
+      child: Section(
+        children: [
           for (final m in members)
             () {
               final why = blocked?.call(m);
@@ -250,9 +282,11 @@ Future<Member?> pickMember(
                 ),
               );
             }(),
-        ]),
-      );
-    });
+        ],
+      ),
+    );
+  },
+);
 
 /// Shares bought this meeting, as stamps in a passbook: tap the third circle for three shares.
 class ShareStamps extends StatelessWidget {
@@ -263,35 +297,38 @@ class ShareStamps extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final c = context.c;
-    return Row(mainAxisSize: MainAxisSize.min, children: [
-      for (var i = 1; i <= max; i++)
-        Semantics(
-          button: true,
-          selected: i <= value,
-          label: '$i ${i == 1 ? 'share' : 'shares'}',
-          child: GestureDetector(
-            behavior: HitTestBehavior.opaque,
-            onTap: () {
-              tick();
-              onChanged(i == value ? i - 1 : i);
-            },
-            child: Padding(
-              padding: EdgeInsets.only(left: i == 1 ? 0 : 6, top: 7, bottom: 7),
-              child: AnimatedContainer(
-                duration: const Duration(milliseconds: 140),
-                width: size,
-                height: size,
-                decoration: BoxDecoration(
-                  shape: BoxShape.circle,
-                  color: i <= value ? c.primary : Colors.transparent,
-                  border: Border.all(color: i <= value ? c.primary : c.outline.withValues(alpha: .45), width: 1.5),
+    return Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        for (var i = 1; i <= max; i++)
+          Semantics(
+            button: true,
+            selected: i <= value,
+            label: '$i ${i == 1 ? 'share' : 'shares'}',
+            child: GestureDetector(
+              behavior: HitTestBehavior.opaque,
+              onTap: () {
+                tick();
+                onChanged(i == value ? i - 1 : i);
+              },
+              child: Padding(
+                padding: EdgeInsets.only(left: i == 1 ? 0 : 6, top: 7, bottom: 7),
+                child: AnimatedContainer(
+                  duration: const Duration(milliseconds: 140),
+                  width: size,
+                  height: size,
+                  decoration: BoxDecoration(
+                    shape: BoxShape.circle,
+                    color: i <= value ? c.primary : Colors.transparent,
+                    border: Border.all(color: i <= value ? c.primary : c.outline.withValues(alpha: .45), width: 1.5),
+                  ),
+                  child: i <= value ? Icon(context.ios ? CupertinoIcons.checkmark_alt : Icons.check, size: size * .58, color: c.onPrimary) : null,
                 ),
-                child: i <= value ? Icon(context.ios ? CupertinoIcons.checkmark_alt : Icons.check, size: size * .58, color: c.onPrimary) : null,
               ),
             ),
           ),
-        ),
-    ]);
+      ],
+    );
   }
 }
 
@@ -302,18 +339,20 @@ class StepBar extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final c = context.c;
-    return Row(children: [
-      for (var i = 0; i < count; i++) ...[
-        if (i > 0) const SizedBox(width: 4),
-        Expanded(
-          child: AnimatedContainer(
-            duration: const Duration(milliseconds: 200),
-            height: 4,
-            decoration: BoxDecoration(color: i <= index ? c.primary : c.line, borderRadius: BorderRadius.circular(2)),
+    return Row(
+      children: [
+        for (var i = 0; i < count; i++) ...[
+          if (i > 0) const SizedBox(width: 4),
+          Expanded(
+            child: AnimatedContainer(
+              duration: const Duration(milliseconds: 200),
+              height: 4,
+              decoration: BoxDecoration(color: i <= index ? c.primary : c.line, borderRadius: BorderRadius.circular(2)),
+            ),
           ),
-        ),
+        ],
       ],
-    ]);
+    );
   }
 }
 
@@ -336,7 +375,10 @@ class Pill extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 3),
       decoration: BoxDecoration(color: bg, borderRadius: BorderRadius.circular(12)),
-      child: Text(text, style: context.t.label.copyWith(color: fg, fontWeight: FontWeight.w600)),
+      child: Text(
+        text,
+        style: context.t.label.copyWith(color: fg, fontWeight: FontWeight.w600),
+      ),
     );
   }
 }
@@ -351,7 +393,6 @@ class Gap extends StatelessWidget {
 
 SliverToBoxAdapter box(Widget child) => SliverToBoxAdapter(child: child);
 
-
 /// Loan lengths: a few common ones as chips, and Other for any number of weeks or months.
 class TermPicker extends StatelessWidget {
   const TermPicker({super.key, required this.value, required this.onChanged, this.presets = const [Term(4), Term(8), Term(12), Term(6, TermUnit.months)]});
@@ -361,23 +402,30 @@ class TermPicker extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final custom = !presets.contains(value);
-    return Wrap(spacing: 8, runSpacing: 8, children: [
-      for (final p in presets) _Chip(label: p.label, selected: p == value, onTap: () => onChanged(p)),
-      _Chip(
-        label: custom ? value.label : 'Other',
-        selected: custom,
-        onTap: () async {
-          final t = await askTerm(context, initial: value);
-          if (t != null) onChanged(t);
-        },
-      ),
-    ]);
+    return Wrap(
+      spacing: 8,
+      runSpacing: 8,
+      children: [
+        for (final p in presets) _Chip(label: p.label, selected: p == value, onTap: () => onChanged(p)),
+        _Chip(
+          label: custom ? value.label : 'Other',
+          selected: custom,
+          onTap: () async {
+            final t = await askTerm(context, initial: value);
+            if (t != null) onChanged(t);
+          },
+        ),
+      ],
+    );
   }
 }
 
 /// Any loan length: a number and weeks or months.
-Future<Term?> askTerm(BuildContext context, {required Term initial, String title = 'How long?'}) =>
-    showSheet<Term>(context, title: title, builder: (_) => _TermSheet(initial: initial));
+Future<Term?> askTerm(BuildContext context, {required Term initial, String title = 'How long?'}) => showSheet<Term>(
+  context,
+  title: title,
+  builder: (_) => _TermSheet(initial: initial),
+);
 
 class _TermSheet extends StatefulWidget {
   const _TermSheet({required this.initial});
@@ -402,13 +450,25 @@ class _TermSheetState extends State<_TermSheet> {
     final ok = n > 0 && n <= (unit == TermUnit.weeks ? 260 : 60);
     return Padding(
       padding: const EdgeInsets.fromLTRB(24, 16, 24, 24),
-      child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, mainAxisSize: MainAxisSize.min, children: [
-        Field(label: 'Number', controller: ctl, autofocus: true, keyboard: TextInputType.number, formatters: [FilteringTextInputFormatter.digitsOnly], maxLength: 3, onChanged: (_) => setState(() {})),
-        const SizedBox(height: 16),
-        Choice<TermUnit>(options: const [(TermUnit.weeks, 'Weeks'), (TermUnit.months, 'Months')], value: unit, onChanged: (u) => setState(() => unit = u)),
-        const SizedBox(height: 24),
-        MainButton(ok ? 'Use ${Term(n, unit).label}' : 'Use', onTap: ok ? () => Navigator.pop(context, Term(n, unit)) : null),
-      ]),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Field(
+            label: 'Number',
+            controller: ctl,
+            autofocus: true,
+            keyboard: TextInputType.number,
+            formatters: [FilteringTextInputFormatter.digitsOnly],
+            maxLength: 3,
+            onChanged: (_) => setState(() {}),
+          ),
+          const SizedBox(height: 16),
+          Choice<TermUnit>(options: const [(TermUnit.weeks, 'Weeks'), (TermUnit.months, 'Months')], value: unit, onChanged: (u) => setState(() => unit = u)),
+          const SizedBox(height: 24),
+          MainButton(ok ? 'Use ${Term(n, unit).label}' : 'Use', onTap: ok ? () => Navigator.pop(context, Term(n, unit)) : null),
+        ],
+      ),
     );
   }
 }

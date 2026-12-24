@@ -26,15 +26,77 @@ class MembersScreen extends ConsumerWidget {
     final me = ref.watch(sessionProvider);
     final all = ref.watch(canProvider(Perm.everyoneSavings));
     Widget row(Member m) => MemberTile(group: g, member: m, showMoney: all || m.id == me, onTap: all || m.id == me ? () => context.push('/members/${m.id}') : null);
+    final wide = isWide(context);
     return AppPage(
       title: 'Members',
       large: true,
       lead: Lead.none,
+      wideMax: 1200,
       actions: [if (ref.watch(canProvider(Perm.editMembers))) BarAction(icon: Ic.add, tooltip: 'Add a member', onTap: () => editMember(context, ref))],
-      slivers: [
-        if (officers.isNotEmpty) box(Section(title: 'Officers', children: [for (final m in officers) row(m)])),
-        box(Section(title: officers.isEmpty ? null : 'Members', trailing: Text('${g.members.length} in all'), children: [for (final m in rest) row(m)])),
+      slivers: wide
+          ? [
+              box(_MemberTable(group: g, members: [...officers, ...rest], me: me, showMoney: all, ids: ref.watch(canProvider(Perm.identities)), today: ref.watch(todayProvider))),
+            ]
+          : [
+              if (officers.isNotEmpty) box(Section(title: 'Officers', children: [for (final m in officers) row(m)])),
+              box(Section(title: officers.isEmpty ? null : 'Members', trailing: Text('${g.members.length} in all'), children: [for (final m in rest) row(m)])),
+            ],
+    );
+  }
+}
+
+/// Every member on one screen, for a computer: what each has saved and owes, and whether their ID is checked.
+class _MemberTable extends StatelessWidget {
+  const _MemberTable({required this.group, required this.members, required this.me, required this.showMoney, required this.ids, required this.today});
+  final Group group;
+  final List<Member> members;
+  final String? me;
+  final bool showMoney, ids;
+  final DateTime today;
+
+  @override
+  Widget build(BuildContext context) {
+    final g = group, c = context.c, t = context.t;
+    return WideTable(
+      columns: [
+        col('Name', flex: 4),
+        col('Role', flex: 3),
+        col('Phone', flex: 3),
+        if (showMoney) ...[col('Shares', flex: 2, end: true), col('Saved', flex: 2, end: true), col('Owes', flex: 2, end: true)],
+        if (ids) col('ID', flex: 2),
       ],
+      rows: [
+        for (final m in members)
+          [
+            Row(
+              children: [
+                Avatar(initials: m.initials, photo: m.identity.photo, size: 32),
+                const SizedBox(width: 12),
+                Expanded(child: Text(m.name, maxLines: 1, overflow: TextOverflow.ellipsis)),
+              ],
+            ),
+            Text({?m.title, m.level.label}.join(' · '), style: t.support),
+            Text(m.phone ?? '', style: t.support),
+            if (showMoney) ...[
+              Text('${g.sharesOf(m.id)}'),
+              Text(money(g.savingsOf(m.id))),
+              () {
+                final l = g.openLoanOf(m.id);
+                return Text(l == null ? '' : money(l.balance), style: TextStyle(color: l != null && l.overdueOn(today) ? c.danger : null));
+              }(),
+            ],
+            if (ids)
+              switch (m.identity.state) {
+                IdState.checked => const Pill('Checked', tone: Tone.good),
+                IdState.unchecked => const Pill('Not checked', tone: Tone.warn),
+                IdState.missing => const Pill('Missing', tone: Tone.bad),
+              },
+          ],
+      ],
+      onTap: (i) {
+        final m = members[i];
+        if (showMoney || m.id == me) context.push('/members/${m.id}');
+      },
     );
   }
 }
@@ -51,7 +113,13 @@ class MemberTile extends ConsumerWidget {
     final loan = showMoney ? g.openLoanOf(m.id) : null;
     final late = loan != null && loan.overdueOn(ref.watch(todayProvider));
     final ids = ref.watch(canProvider(Perm.identities));
-    final idNote = !ids ? null : switch (m.identity.state) { IdState.missing => 'No ID yet', IdState.unchecked => 'ID not checked', IdState.checked => null };
+    final idNote = !ids
+        ? null
+        : switch (m.identity.state) {
+            IdState.missing => 'No ID yet',
+            IdState.unchecked => 'ID not checked',
+            IdState.checked => null,
+          };
     final bits = [?m.title, if (m.roles.contains(Role.keyHolder)) 'Key holder', if (loan != null) 'Owes ${money(loan.balance)}', ?idNote];
     return Tile(
       leading: Avatar(initials: m.initials, photo: m.identity.photo),
@@ -83,40 +151,80 @@ class MemberScreen extends ConsumerWidget {
     final c = context.c;
     return AppPage(
       title: m.name,
-      actions: [if (edit) BarAction(icon: Ic.edit, tooltip: 'Edit', onTap: () => editMember(context, ref, member: m))],
+      actions: [
+        if (edit)
+          BarAction(
+            icon: Ic.edit,
+            tooltip: 'Edit',
+            onTap: () => editMember(context, ref, member: m),
+          ),
+      ],
       slivers: [
-        box(SummaryCard(
-          label: 'Saved this cycle',
-          value: cur.format(g.savingsOf(id)),
-          children: [Figures(items: [('Shares', '${g.sharesOf(id)}'), loan != null ? ('Owes', money(loan.balance)) : ('Can borrow', money(g.loanCap(id)))])],
-        )),
+        box(
+          SummaryCard(
+            label: 'Saved this cycle',
+            value: cur.format(g.savingsOf(id)),
+            children: [
+              Figures(items: [('Shares', '${g.sharesOf(id)}'), loan != null ? ('Owes', money(loan.balance)) : ('Can borrow', money(g.loanCap(id)))]),
+            ],
+          ),
+        ),
         if (loan != null)
-          box(Section(title: 'Loan', children: [LoanTile(group: g, loan: loan, today: today, showName: false, onTap: () => context.go('/loans/${loan.id}'))])),
+          box(
+            Section(
+              title: 'Loan',
+              children: [LoanTile(group: g, loan: loan, today: today, showName: false, onTap: () => context.go('/loans/${loan.id}'))],
+            ),
+          ),
         if (self || ref.watch(canProvider(Perm.identities))) box(IdentitySection(group: g, member: m, canEdit: edit && !self)),
-        box(Section(title: 'Passbook', children: [
-          for (final mt in g.meetings.reversed)
-            () {
-              final a = mt.attendance[id];
-              final s = mt.shares[id] ?? 0;
-              final fines = mt.fines.where((f) => f.memberId == id).fold(0, (x, f) => x + f.amount);
-              final note = [
-                switch (a) { Attend.late => 'Late', Attend.sent => 'Sent someone', Attend.absent => 'Absent', _ => null },
-                if (fines > 0) 'fined ${money(fines)}',
-              ].whereType<String>().join(', ');
-              return Tile(
-                dense: true,
-                title: 'Meeting ${mt.number}',
-                subtitle: note.isEmpty ? day(mt.date) : '${day(mt.date)} · $note',
-                subtitleColor: a == Attend.absent ? c.danger : null,
-                trailing: s == 0 ? Text('—', style: context.t.support) : Amount(s * g.rules.shareValue),
-                trailingSub: s == 0 ? null : plural(s, 'share'),
-              );
-            }(),
-        ])),
-        box(Section(title: 'Details', children: [
-          if (m.phone != null) Tile(leading: const Badge40(icon: Ic.phone), title: phone(m.phone!), subtitle: 'Phone'),
-          Tile(leading: const Badge40(icon: Ic.person), title: m.roles.isEmpty ? 'Member' : m.roles.map((r) => r.label).join(', '), subtitle: 'Role'),
-        ])),
+        box(
+          Section(
+            title: 'Passbook',
+            children: [
+              for (final mt in g.meetings.reversed)
+                () {
+                  final a = mt.attendance[id];
+                  final s = mt.shares[id] ?? 0;
+                  final fines = mt.fines.where((f) => f.memberId == id).fold(0, (x, f) => x + f.amount);
+                  final note = [
+                    switch (a) {
+                      Attend.late => 'Late',
+                      Attend.sent => 'Sent someone',
+                      Attend.absent => 'Absent',
+                      _ => null,
+                    },
+                    if (fines > 0) 'fined ${money(fines)}',
+                  ].whereType<String>().join(', ');
+                  return Tile(
+                    dense: true,
+                    title: 'Meeting ${mt.number}',
+                    subtitle: note.isEmpty ? day(mt.date) : '${day(mt.date)} · $note',
+                    subtitleColor: a == Attend.absent ? c.danger : null,
+                    trailing: s == 0 ? Text('—', style: context.t.support) : Amount(s * g.rules.shareValue),
+                    trailingSub: s == 0 ? null : plural(s, 'share'),
+                  );
+                }(),
+            ],
+          ),
+        ),
+        box(
+          Section(
+            title: 'Details',
+            children: [
+              if (m.phone != null)
+                Tile(
+                  leading: const Badge40(icon: Ic.phone),
+                  title: phone(m.phone!),
+                  subtitle: 'Phone',
+                ),
+              Tile(
+                leading: const Badge40(icon: Ic.person),
+                title: m.roles.isEmpty ? 'Member' : m.roles.map((r) => r.label).join(', '),
+                subtitle: 'Role',
+              ),
+            ],
+          ),
+        ),
       ],
     );
   }
@@ -138,8 +246,8 @@ class LoanTile extends StatelessWidget {
     final when = l.repaid
         ? 'Repaid ${day(l.payments.last.date)}'
         : late
-            ? 'Was due ${day(l.due)}'
-            : 'Due ${day(l.due)}';
+        ? 'Was due ${day(l.due)}'
+        : 'Due ${day(l.due)}';
     return Tile(
       leading: showName
           ? Badge40(text: m.initials, background: late ? c.dangerSoft : null, foreground: late ? c.onDangerSoft : null)
@@ -183,13 +291,19 @@ class _IdentitySectionState extends ConsumerState<IdentitySection> {
         if (id.photo != null || id.idFront != null)
           Padding(
             padding: const EdgeInsets.fromLTRB(16, 16, 16, 8),
-            child: Row(children: [
-              Avatar(initials: m.initials, photo: id.photo, size: 72),
-              const SizedBox(width: 16),
-              Expanded(child: _Card(ref: id.idFront, label: 'Front', name: m.name, nin: id.nin)),
-              const SizedBox(width: 8),
-              Expanded(child: _Card(ref: id.idBack, label: 'Back')),
-            ]),
+            child: Row(
+              children: [
+                Avatar(initials: m.initials, photo: id.photo, size: 72),
+                const SizedBox(width: 16),
+                Expanded(
+                  child: _Card(ref: id.idFront, label: 'Front', name: m.name, nin: id.nin),
+                ),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: _Card(ref: id.idBack, label: 'Back'),
+                ),
+              ],
+            ),
           ),
         if (id.nin != null)
           Tile(
@@ -203,17 +317,36 @@ class _IdentitySectionState extends ConsumerState<IdentitySection> {
         if (id.lives != null) Tile(dense: true, title: 'Lives in', trailing: Text(id.lives!)),
         if (id.kin != null) Tile(dense: true, title: 'Next of kin', subtitle: id.kinPhone == null ? null : phone(id.kinPhone!), trailing: Text(id.kin!)),
         if (checker != null && id.checkedOn != null)
-          Tile(dense: true, leading: Badge40(icon: Ic.verified, size: 32, background: c.mint, foreground: c.onMint), title: 'Card checked in person', subtitle: 'By ${checker.name}, ${day(id.checkedOn!)}'),
+          Tile(
+            dense: true,
+            leading: Badge40(icon: Ic.verified, size: 32, background: c.mint, foreground: c.onMint),
+            title: 'Card checked in person',
+            subtitle: 'By ${checker.name}, ${day(id.checkedOn!)}',
+          ),
         if (id.state == IdState.missing && widget.canEdit)
-          Tile(leading: const Badge40(icon: Ic.camera), title: 'Add photo and ID', subtitle: 'Missing: ${[if (id.photo == null) 'photo', if (id.nin == null) 'ID number', if (id.idFront == null) 'card'].join(', ')}', onTap: () => editMember(context, ref, member: m)),
+          Tile(
+            leading: const Badge40(icon: Ic.camera),
+            title: 'Add photo and ID',
+            subtitle: 'Missing: ${[if (id.photo == null) 'photo', if (id.nin == null) 'ID number', if (id.idFront == null) 'card'].join(', ')}',
+            onTap: () => editMember(context, ref, member: m),
+          ),
         if (id.state == IdState.unchecked && widget.canEdit)
           Padding(
             padding: const EdgeInsets.fromLTRB(16, 8, 16, 16),
-            child: MainButton('Mark ID as checked', tone: true, onTap: () async {
-              if (await confirm(context, title: 'Did you compare the card with ${m.firstName} in person?', body: 'Your name goes in the audit trail as the one who checked.', action: 'Yes, checked')) {
-                ref.read(groupProvider.notifier).checkIdentity(m.id);
-              }
-            }),
+            child: MainButton(
+              'Mark ID as checked',
+              tone: true,
+              onTap: () async {
+                if (await confirm(
+                  context,
+                  title: 'Did you compare the card with ${m.firstName} in person?',
+                  body: 'Your name goes in the audit trail as the one who checked.',
+                  action: 'Yes, checked',
+                )) {
+                  ref.read(groupProvider.notifier).checkIdentity(m.id);
+                }
+              },
+            ),
           ),
       ],
     );
@@ -232,38 +365,60 @@ class _Card extends StatelessWidget {
       color: c.card,
       padding: const EdgeInsets.all(6),
       child: name == null
-          ? Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              for (var i = 0; i < 4; i++) ...[Container(height: 3, width: i.isEven ? 60 : 44, color: c.line), const SizedBox(height: 5)],
-              const Spacer(),
-              Container(height: 10, color: c.line),
-            ])
-          : Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              Container(width: 18, height: 24, decoration: BoxDecoration(color: c.heroSoft, borderRadius: BorderRadius.circular(2))),
-              const SizedBox(width: 5),
-              Expanded(
-                child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                  Text('UGANDA', style: t.label.copyWith(fontSize: 6, fontWeight: FontWeight.w700, color: c.muted, height: 1.1)),
-                  const SizedBox(height: 3),
-                  Container(height: 3, width: 40, color: c.line),
-                  const SizedBox(height: 3),
-                  Container(height: 3, width: 30, color: c.line),
-                ]),
-              ),
-            ]),
+          ? Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                for (var i = 0; i < 4; i++) ...[Container(height: 3, width: i.isEven ? 60 : 44, color: c.line), const SizedBox(height: 5)],
+                const Spacer(),
+                Container(height: 10, color: c.line),
+              ],
+            )
+          : Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Container(
+                  width: 18,
+                  height: 24,
+                  decoration: BoxDecoration(color: c.heroSoft, borderRadius: BorderRadius.circular(2)),
+                ),
+                const SizedBox(width: 5),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        'UGANDA',
+                        style: t.label.copyWith(fontSize: 6, fontWeight: FontWeight.w700, color: c.muted, height: 1.1),
+                      ),
+                      const SizedBox(height: 3),
+                      Container(height: 3, width: 40, color: c.line),
+                      const SizedBox(height: 3),
+                      Container(height: 3, width: 30, color: c.line),
+                    ],
+                  ),
+                ),
+              ],
+            ),
     );
-    return Column(children: [
-      AspectRatio(
-        aspectRatio: 1.58,
-        child: ClipRRect(
-          borderRadius: BorderRadius.circular(6),
-          child: ref == null
-              ? Container(color: c.card, alignment: Alignment.center, child: AppIcon(Ic.camera, color: c.outline, size: 20))
-              : RefImage(ref!, placeholder: drawn),
+    return Column(
+      children: [
+        AspectRatio(
+          aspectRatio: 1.58,
+          child: ClipRRect(
+            borderRadius: BorderRadius.circular(6),
+            child: ref == null
+                ? Container(
+                    color: c.card,
+                    alignment: Alignment.center,
+                    child: AppIcon(Ic.camera, color: c.outline, size: 20),
+                  )
+                : RefImage(ref!, placeholder: drawn),
+          ),
         ),
-      ),
-      const SizedBox(height: 4),
-      Text(label, style: t.label),
-    ]);
+        const SizedBox(height: 4),
+        Text(label, style: t.label),
+      ],
+    );
   }
 }
 
@@ -276,7 +431,11 @@ Future<String?> takePhoto({bool face = false}) async {
 /// Adds a member, or changes one.
 Future<void> editMember(BuildContext context, WidgetRef ref, {Member? member}) async {
   final g = ref.read(groupProvider)!;
-  final m = await showSheet<Member>(context, title: member == null ? 'New member' : 'Edit member', builder: (_) => MemberForm(member: member, nextId: 'm${g.members.length}${DateTime.now().microsecond}'));
+  final m = await showSheet<Member>(
+    context,
+    title: member == null ? 'New member' : 'Edit member',
+    builder: (_) => MemberForm(member: member, nextId: 'm${g.members.length}${DateTime.now().microsecond}'),
+  );
   if (m != null) ref.read(groupProvider.notifier).saveMember(m);
 }
 
@@ -345,82 +504,138 @@ class _MemberFormState extends State<MemberForm> {
     final initials = name.text.trim().isEmpty ? '' : Member(id: '', name: name.text.trim()).initials;
     return Padding(
       padding: const EdgeInsets.only(bottom: 24),
-      child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, mainAxisSize: MainAxisSize.min, children: [
-        Padding(
-          padding: const EdgeInsets.fromLTRB(16, 16, 16, 0),
-          child: Row(children: [
-            Avatar(initials: initials, photo: photo, size: 64),
-            const SizedBox(width: 16),
-            SmallButton(photo == null ? 'Take photo' : 'Retake', onTap: () async {
-              final p = await takePhoto(face: true);
-              if (p != null) setState(() => photo = p);
-            }),
-          ]),
-        ),
-        Padding(
-          padding: const EdgeInsets.fromLTRB(16, 16, 16, 0),
-          child: Column(children: [
-            Field(label: 'Name', controller: name, autofocus: widget.member == null, maxLength: Limits.name, capitalize: TextCapitalization.words, onChanged: (_) => setState(() {})),
-            const SizedBox(height: 16),
-            Field(label: 'Phone', controller: tel, keyboard: TextInputType.phone, maxLength: 16),
-          ]),
-        ),
-        Section(title: 'Identity', children: [
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        mainAxisSize: MainAxisSize.min,
+        children: [
           Padding(
-            padding: const EdgeInsets.fromLTRB(16, 16, 16, 8),
-            child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-              Field(label: 'National ID number', hint: 'CF…', controller: nin, maxLength: 14, capitalize: TextCapitalization.characters, formatters: [FilteringTextInputFormatter.allow(RegExp('[A-Za-z0-9]'))], onChanged: (_) => setState(() {})),
-              if (!ninOk) Padding(padding: const EdgeInsets.only(top: 4, left: 4), child: Text('An ID number starts CM or CF and has 14 letters and digits', style: t.support.copyWith(color: c.danger))),
-              const SizedBox(height: 16),
-              Field(label: 'Date of birth', hint: 'DD/MM/YYYY', controller: born, keyboard: TextInputType.datetime, maxLength: 10, onChanged: (_) => setState(() {})),
-              if (!bornOk) Padding(padding: const EdgeInsets.only(top: 4, left: 4), child: Text('Write it as day/month/year, like 04/07/1986', style: t.support.copyWith(color: c.danger))),
-              const SizedBox(height: 16),
-              Field(label: 'Lives in', hint: 'Village or area', controller: lives, maxLength: Limits.name, capitalize: TextCapitalization.words),
-              const SizedBox(height: 16),
-              Row(children: [
-                for (final (label, value, set) in [
-                  ('Front of card', front, (String p) => front = p),
-                  ('Back of card', back, (String p) => back = p),
-                ]) ...[
-                  if (label.startsWith('Back')) const SizedBox(width: 12),
-                  Expanded(
-                    child: GestureDetector(
-                      onTap: () async {
-                        final p = await takePhoto();
-                        if (p != null) setState(() => set(p));
-                      },
-                      child: _Card(ref: value, label: value == null ? 'Photograph the $label'.replaceFirst('Photograph the F', 'Photograph the f').replaceFirst('Photograph the B', 'Photograph the b') : label, name: label.startsWith('Front') ? name.text : null),
+            padding: const EdgeInsets.fromLTRB(16, 16, 16, 0),
+            child: Row(
+              children: [
+                Avatar(initials: initials, photo: photo, size: 64),
+                const SizedBox(width: 16),
+                SmallButton(
+                  photo == null ? 'Take photo' : 'Retake',
+                  onTap: () async {
+                    final p = await takePhoto(face: true);
+                    if (p != null) setState(() => photo = p);
+                  },
+                ),
+              ],
+            ),
+          ),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 16, 16, 0),
+            child: Column(
+              children: [
+                Field(label: 'Name', controller: name, autofocus: widget.member == null, maxLength: Limits.name, capitalize: TextCapitalization.words, onChanged: (_) => setState(() {})),
+                const SizedBox(height: 16),
+                Field(label: 'Phone', controller: tel, keyboard: TextInputType.phone, maxLength: 16),
+              ],
+            ),
+          ),
+          Section(
+            title: 'Identity',
+            children: [
+              Padding(
+                padding: const EdgeInsets.fromLTRB(16, 16, 16, 8),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    Field(
+                      label: 'National ID number',
+                      hint: 'CF…',
+                      controller: nin,
+                      maxLength: 14,
+                      capitalize: TextCapitalization.characters,
+                      formatters: [FilteringTextInputFormatter.allow(RegExp('[A-Za-z0-9]'))],
+                      onChanged: (_) => setState(() {}),
                     ),
-                  ),
-                ],
-              ]),
-            ]),
+                    if (!ninOk)
+                      Padding(
+                        padding: const EdgeInsets.only(top: 4, left: 4),
+                        child: Text('An ID number starts CM or CF and has 14 letters and digits', style: t.support.copyWith(color: c.danger)),
+                      ),
+                    const SizedBox(height: 16),
+                    Field(label: 'Date of birth', hint: 'DD/MM/YYYY', controller: born, keyboard: TextInputType.datetime, maxLength: 10, onChanged: (_) => setState(() {})),
+                    if (!bornOk)
+                      Padding(
+                        padding: const EdgeInsets.only(top: 4, left: 4),
+                        child: Text('Write it as day/month/year, like 04/07/1986', style: t.support.copyWith(color: c.danger)),
+                      ),
+                    const SizedBox(height: 16),
+                    Field(label: 'Lives in', hint: 'Village or area', controller: lives, maxLength: Limits.name, capitalize: TextCapitalization.words),
+                    const SizedBox(height: 16),
+                    Row(
+                      children: [
+                        for (final (label, value, set) in [('Front of card', front, (String p) => front = p), ('Back of card', back, (String p) => back = p)]) ...[
+                          if (label.startsWith('Back')) const SizedBox(width: 12),
+                          Expanded(
+                            child: GestureDetector(
+                              onTap: () async {
+                                final p = await takePhoto();
+                                if (p != null) setState(() => set(p));
+                              },
+                              child: _Card(
+                                ref: value,
+                                label: value == null ? 'Photograph the $label'.replaceFirst('Photograph the F', 'Photograph the f').replaceFirst('Photograph the B', 'Photograph the b') : label,
+                                name: label.startsWith('Front') ? name.text : null,
+                              ),
+                            ),
+                          ),
+                        ],
+                      ],
+                    ),
+                  ],
+                ),
+              ),
+            ],
           ),
-        ]),
-        Section(title: 'Next of kin', children: [
+          Section(
+            title: 'Next of kin',
+            children: [
+              Padding(
+                padding: const EdgeInsets.fromLTRB(16, 16, 16, 8),
+                child: Column(
+                  children: [
+                    Field(label: 'Name', controller: kin, maxLength: Limits.name, capitalize: TextCapitalization.words),
+                    const SizedBox(height: 16),
+                    Field(label: 'Phone', controller: kinTel, keyboard: TextInputType.phone, maxLength: 16),
+                  ],
+                ),
+              ),
+            ],
+          ),
+          Section(
+            title: 'Role',
+            children: [
+              for (final r in Role.values)
+                Tile(
+                  dense: true,
+                  title: r.label,
+                  trailing: Toggle(value: roles.contains(r), onChanged: (on) => setState(() => on ? roles.add(r) : roles.remove(r))),
+                ),
+            ],
+          ),
           Padding(
-            padding: const EdgeInsets.fromLTRB(16, 16, 16, 8),
-            child: Column(children: [
-              Field(label: 'Name', controller: kin, maxLength: Limits.name, capitalize: TextCapitalization.words),
-              const SizedBox(height: 16),
-              Field(label: 'Phone', controller: kinTel, keyboard: TextInputType.phone, maxLength: 16),
-            ]),
+            padding: const EdgeInsets.fromLTRB(16, 24, 16, 0),
+            child: MainButton(
+              widget.member == null ? 'Add member' : 'Save',
+              onTap: ok
+                  ? () => Navigator.pop(
+                      context,
+                      (widget.member ?? Member(id: widget.nextId, name: '')).copyWith(
+                        name: name.text.trim(),
+                        phone: tel.text.trim().isEmpty ? null : tel.text.trim(),
+                        roles: roles,
+                        identity: identity,
+                      ),
+                    )
+                  : null,
+            ),
           ),
-        ]),
-        Section(title: 'Role', children: [
-          for (final r in Role.values)
-            Tile(dense: true, title: r.label, trailing: Toggle(value: roles.contains(r), onChanged: (on) => setState(() => on ? roles.add(r) : roles.remove(r)))),
-        ]),
-        Padding(
-          padding: const EdgeInsets.fromLTRB(16, 24, 16, 0),
-          child: MainButton(widget.member == null ? 'Add member' : 'Save', onTap: ok
-              ? () => Navigator.pop(
-                    context,
-                    (widget.member ?? Member(id: widget.nextId, name: '')).copyWith(name: name.text.trim(), phone: tel.text.trim().isEmpty ? null : tel.text.trim(), roles: roles, identity: identity),
-                  )
-              : null),
-        ),
-      ]),
+        ],
+      ),
     );
   }
 }

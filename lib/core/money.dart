@@ -7,9 +7,11 @@ import 'package:flutter/services.dart';
 /// Input limits ("Long names and large amounts" in docs/design-harmonisation.md).
 abstract final class Limits {
   static const firstName = 20;
+
   /// Accounts, envelopes, goals, bills, items, people and payees.
   static const name = 32;
   static const note = 200;
+
   /// Up to 999,999,999,999.
   static const amountDigits = 12;
 }
@@ -50,8 +52,7 @@ String money(int n, {int decimals = 0}) {
 }
 
 /// Puts a currency sign on an amount. A minus goes before a symbol (−£7.50) but after a code (UGX −45,000).
-String withSign(String sign, String amount) =>
-    amount.startsWith('−') && !sign.endsWith('\u00a0') && !sign.endsWith(' ') ? '−$sign${amount.substring(1)}' : sign + amount;
+String withSign(String sign, String amount) => amount.startsWith('−') && !sign.endsWith('\u00a0') && !sign.endsWith(' ') ? '−$sign${amount.substring(1)}' : sign + amount;
 
 /// The short form, used when the full amount doesn't fit: 200,000 → "200k", 1,234,567 → "1.2M", 999,999,999,999 → "999B".
 /// One decimal below 100, none from 100. Rounds toward zero, so it never shows more money than there is.
@@ -86,7 +87,10 @@ class AmountInputFormatter extends TextInputFormatter {
     final frac = dot < 0 ? null : raw.substring(dot + 1).replaceAll('.', '');
     if (wholeDigits.length > Limits.amountDigits || (frac != null && frac.length > decimals)) return oldValue;
     final text = money(int.parse(wholeDigits.isEmpty ? '0' : wholeDigits)) + (frac == null ? '' : '.$frac');
-    return TextEditingValue(text: text, selection: TextSelection.collapsed(offset: text.length));
+    return TextEditingValue(
+      text: text,
+      selection: TextSelection.collapsed(offset: text.length),
+    );
   }
 }
 

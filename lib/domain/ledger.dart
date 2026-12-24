@@ -37,8 +37,7 @@ extension Ledger on Group {
     return shares + repaid + fines - given;
   }
 
-  int socialChange(Meeting m) =>
-      m.social.values.fold(0, (s, v) => s + v) - m.grants.fold(0, (s, g) => s + g.amount);
+  int socialChange(Meeting m) => m.social.values.fold(0, (s, v) => s + v) - m.grants.fold(0, (s, g) => s + g.amount);
 
   /// How much the member may borrow now: their savings times the rule, less what they owe, and no more than the box holds.
   int loanCap(String memberId, {int? available}) {

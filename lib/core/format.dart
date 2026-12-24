@@ -20,7 +20,12 @@ String plural(int n, String one, [String? many]) => '$n ${n == 1 ? one : many ??
 /// "today", "tomorrow", "in 3 days", or the date.
 String when(DateTime d, DateTime today) {
   final days = DateTime(d.year, d.month, d.day).difference(today).inDays;
-  return switch (days) { 0 => 'Today', 1 => 'Tomorrow', -1 => 'Yesterday', _ => day(d) };
+  return switch (days) {
+    0 => 'Today',
+    1 => 'Tomorrow',
+    -1 => 'Yesterday',
+    _ => day(d),
+  };
 }
 
 /// A phone number in groups, as it is read out: 0772 413 906.

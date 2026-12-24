@@ -8,14 +8,14 @@ enum Stage { roll, social, shares, repay, fines, loans, close }
 
 extension StageName on Stage {
   String get label => switch (this) {
-        Stage.roll => 'Roll call',
-        Stage.social => 'Social fund',
-        Stage.shares => 'Shares',
-        Stage.repay => 'Repayments',
-        Stage.fines => 'Fines',
-        Stage.loans => 'New loans',
-        Stage.close => 'Close the box',
-      };
+    Stage.roll => 'Roll call',
+    Stage.social => 'Social fund',
+    Stage.shares => 'Shares',
+    Stage.repay => 'Repayments',
+    Stage.fines => 'Fines',
+    Stage.loans => 'New loans',
+    Stage.close => 'Close the box',
+  };
 }
 
 class NewLoan {
@@ -68,33 +68,28 @@ class Draft {
   /// The step the meeting is on, so it can be continued where it was left.
   final int step;
 
-  bool here(String id) => switch (attendance[id]) { Attend.present || Attend.late || Attend.sent => true, _ => false };
+  bool here(String id) => switch (attendance[id]) {
+    Attend.present || Attend.late || Attend.sent => true,
+    _ => false,
+  };
 
-  List<Stage> steps(Group g) => [
-        Stage.roll,
-        Stage.social,
-        Stage.shares,
-        if (g.loans.any((l) => !l.repaid)) Stage.repay,
-        Stage.fines,
-        if (loanMeeting) Stage.loans,
-        Stage.close,
-      ];
+  List<Stage> steps(Group g) => [Stage.roll, Stage.social, Stage.shares, if (g.loans.any((l) => !l.repaid)) Stage.repay, Stage.fines, if (loanMeeting) Stage.loans, Stage.close];
 
   /// Fines that follow from the roll call: lateness and absence, unless let off.
   List<Fine> autoFines(Group g) => [
-        for (final m in g.members)
-          if (attendance[m.id] == Attend.late && !waived.contains(m.id))
-            Fine(m.id, 'Lateness', g.rules.lateFine)
-          else if (attendance[m.id] == Attend.absent && !waived.contains(m.id))
-            Fine(m.id, 'Absence', g.rules.absentFine),
-      ];
+    for (final m in g.members)
+      if (attendance[m.id] == Attend.late && !waived.contains(m.id))
+        Fine(m.id, 'Lateness', g.rules.lateFine)
+      else if (attendance[m.id] == Attend.absent && !waived.contains(m.id))
+        Fine(m.id, 'Absence', g.rules.absentFine),
+  ];
 
   List<Fine> allFines(Group g) => [...autoFines(g), ...fines];
 
   Map<String, int> social(Group g) => {
-        for (final m in g.members)
-          if (here(m.id) && !unpaidSocial.contains(m.id)) m.id: g.rules.socialFund,
-      };
+    for (final m in g.members)
+      if (here(m.id) && !unpaidSocial.contains(m.id)) m.id: g.rules.socialFund,
+  };
 
   int socialIn(Group g) => social(g).values.fold(0, (s, v) => s + v);
   int grantsOut() => grants.fold(0, (s, x) => s + x.amount);
@@ -125,30 +120,26 @@ class Draft {
     int? Function()? counted,
     Set<String>? keys,
     int? step,
-  }) =>
-      Draft(
-        number: number,
-        date: date,
-        loanMeeting: loanMeeting,
-        attendance: attendance ?? this.attendance,
-        unpaidSocial: unpaidSocial ?? this.unpaidSocial,
-        grants: grants ?? this.grants,
-        shares: shares ?? this.shares,
-        repayments: repayments ?? this.repayments,
-        waived: waived ?? this.waived,
-        fines: fines ?? this.fines,
-        loans: loans ?? this.loans,
-        counted: counted != null ? counted() : this.counted,
-        keys: keys ?? this.keys,
-        step: step ?? this.step,
-      );
+  }) => Draft(
+    number: number,
+    date: date,
+    loanMeeting: loanMeeting,
+    attendance: attendance ?? this.attendance,
+    unpaidSocial: unpaidSocial ?? this.unpaidSocial,
+    grants: grants ?? this.grants,
+    shares: shares ?? this.shares,
+    repayments: repayments ?? this.repayments,
+    waived: waived ?? this.waived,
+    fines: fines ?? this.fines,
+    loans: loans ?? this.loans,
+    counted: counted != null ? counted() : this.counted,
+    keys: keys ?? this.keys,
+    step: step ?? this.step,
+  );
 
   /// Writes the meeting into the group: the record, the new loans, and the repayments on each loan.
   Group closeInto(Group g) {
-    var loans = [
-      for (final l in g.loans)
-        repayments[l.id] != null && repayments[l.id]! > 0 ? l.withPayment(Payment(number, date, repayments[l.id]!)) : l,
-    ];
+    var loans = [for (final l in g.loans) repayments[l.id] != null && repayments[l.id]! > 0 ? l.withPayment(Payment(number, date, repayments[l.id]!)) : l];
     final given = <String>[];
     for (final n in this.loans) {
       final id = 'l${loans.length + 1}';
@@ -162,8 +153,14 @@ class Draft {
       attendance: attendance,
       social: social(g),
       grants: grants,
-      shares: {for (final e in shares.entries) if (e.value > 0) e.key: e.value},
-      repayments: {for (final e in repayments.entries) if (e.value > 0) e.key: e.value},
+      shares: {
+        for (final e in shares.entries)
+          if (e.value > 0) e.key: e.value,
+      },
+      repayments: {
+        for (final e in repayments.entries)
+          if (e.value > 0) e.key: e.value,
+      },
       fines: allFines(g),
       loansGiven: given,
       counted: counted,

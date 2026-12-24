@@ -61,8 +61,7 @@ enum Ic {
   final IconData android, ios;
   final IconData? androidOn, iosOn;
 
-  IconData of(BuildContext context, {bool on = false}) =>
-      context.ios ? (on ? iosOn ?? ios : ios) : (on ? androidOn ?? android : android);
+  IconData of(BuildContext context, {bool on = false}) => context.ios ? (on ? iosOn ?? ios : ios) : (on ? androidOn ?? android : android);
 }
 
 class AppIcon extends StatelessWidget {
@@ -72,7 +71,11 @@ class AppIcon extends StatelessWidget {
   final Color? color;
   final bool on;
   @override
-  Widget build(BuildContext context) => Icon(icon.of(context, on: on), size: size ?? (context.ios ? 22 : 24), color: color);
+  Widget build(BuildContext context) => Icon(
+    icon.of(context, on: on),
+    size: size ?? (context.ios ? 22 : 24),
+    color: color,
+  );
 }
 
 // ── Pages ────────────────────────────────────────────────────────────────
@@ -93,7 +96,11 @@ class AppPage extends StatelessWidget {
     this.onLead,
     this.background,
     this.closeLabel = 'Cancel',
+    this.wideMax = 760,
   });
+
+  /// How wide the page may grow on a computer screen. Tables ask for more.
+  final double wideMax;
 
   final String title;
   final bool large;
@@ -113,12 +120,16 @@ class AppPage extends StatelessWidget {
   Widget build(BuildContext context) {
     final c = context.c;
     final leadTap = onLead ?? () => Navigator.of(context).maybePop();
+    final lead = this.lead == Lead.back && !Navigator.of(context).canPop() ? Lead.none : this.lead;
     final bg = background ?? c.bg;
     final body = CustomScrollView(
       slivers: [
         if (context.ios && large)
           CupertinoSliverNavigationBar(
-            largeTitle: SizedBox(width: MediaQuery.sizeOf(context).width - 32, child: FittedBox(fit: BoxFit.scaleDown, alignment: Alignment.centerLeft, child: Text(title, maxLines: 1))),
+            largeTitle: SizedBox(
+              width: MediaQuery.sizeOf(context).width - 32,
+              child: FittedBox(fit: BoxFit.scaleDown, alignment: Alignment.centerLeft, child: Text(title, maxLines: 1)),
+            ),
             middle: Text(title, maxLines: 1, overflow: TextOverflow.ellipsis),
             alwaysShowMiddle: false,
             backgroundColor: bg.withValues(alpha: .86),
@@ -139,17 +150,32 @@ class AppPage extends StatelessWidget {
             automaticallyImplyLeading: false,
             titleSpacing: lead == Lead.none ? 16 : 4,
             leading: lead == Lead.none ? null : IconButton(onPressed: leadTap, icon: AppIcon(lead == Lead.close ? Ic.close : Ic.back), tooltip: lead == Lead.close ? 'Close' : 'Back'),
-            title: FittedBox(fit: BoxFit.scaleDown, alignment: Alignment.centerLeft, child: Text(title, style: context.t.largeTitle, maxLines: 1)),
+            title: FittedBox(
+              fit: BoxFit.scaleDown,
+              alignment: Alignment.centerLeft,
+              child: Text(title, style: context.t.largeTitle, maxLines: 1),
+            ),
             actions: [...actions, const SizedBox(width: 4)],
           ),
         ...slivers,
         SliverToBoxAdapter(child: SizedBox(height: bottom == null ? 32 : 16)),
       ],
     );
-    final content = Column(children: [
-      Expanded(child: body),
-      if (bottom != null) _BottomBar(child: bottom!),
-    ]);
+    Widget content = Column(
+      children: [
+        Expanded(child: body),
+        if (bottom != null) _BottomBar(child: bottom!),
+      ],
+    );
+    if (isWide(context)) {
+      content = Align(
+        alignment: Alignment.topCenter,
+        child: ConstrainedBox(
+          constraints: BoxConstraints(maxWidth: wideMax),
+          child: content,
+        ),
+      );
+    }
     return context.ios
         ? CupertinoPageScaffold(
             backgroundColor: bg,
@@ -162,16 +188,19 @@ class AppPage extends StatelessWidget {
                     leading: _iosLead(context, leadTap),
                     trailing: _row(actions),
                   ),
-            child: Material(type: MaterialType.transparency, child: large ? content : SafeArea(bottom: false, child: content)),
+            child: Material(
+              type: MaterialType.transparency,
+              child: large ? content : SafeArea(bottom: false, child: content),
+            ),
           )
         : Scaffold(backgroundColor: bg, body: content);
   }
 
   Widget? _iosLead(BuildContext context, VoidCallback tap) => switch (lead) {
-        Lead.none => null,
-        Lead.back => null, // CupertinoNavigationBar adds the back chevron with the previous title.
-        Lead.close => CupertinoButton(padding: EdgeInsets.zero, onPressed: tap, child: Text(closeLabel)),
-      };
+    Lead.none => null,
+    Lead.back => null, // CupertinoNavigationBar adds the back chevron with the previous title.
+    Lead.close => CupertinoButton(padding: EdgeInsets.zero, onPressed: tap, child: Text(closeLabel)),
+  };
 
   Widget? _row(List<Widget> a) => a.isEmpty ? null : Row(mainAxisSize: MainAxisSize.min, children: a);
 }
@@ -181,9 +210,15 @@ class _BottomBar extends StatelessWidget {
   final Widget child;
   @override
   Widget build(BuildContext context) => DecoratedBox(
-        decoration: BoxDecoration(color: context.c.bg, border: context.ios ? Border(top: BorderSide(color: context.c.line, width: .5)) : null),
-        child: SafeArea(top: false, child: Padding(padding: const EdgeInsets.fromLTRB(16, 12, 16, 16), child: child)),
-      );
+    decoration: BoxDecoration(
+      color: context.c.bg,
+      border: context.ios ? Border(top: BorderSide(color: context.c.line, width: .5)) : null,
+    ),
+    child: SafeArea(
+      top: false,
+      child: Padding(padding: const EdgeInsets.fromLTRB(16, 12, 16, 16), child: child),
+    ),
+  );
 }
 
 /// A top-bar action: an icon button on Android, a plain tinted button on iPhone.
@@ -200,12 +235,15 @@ class BarAction extends StatelessWidget {
         padding: const EdgeInsets.symmetric(horizontal: 8),
         minimumSize: const Size(44, 44),
         onPressed: onTap,
-        child: icon != null ? AppIcon(icon!, size: 24, color: context.c.primary) : Text(label!, style: context.t.body.copyWith(color: context.c.primary, fontWeight: FontWeight.w600)),
+        child: icon != null
+            ? AppIcon(icon!, size: 24, color: context.c.primary)
+            : Text(
+                label!,
+                style: context.t.body.copyWith(color: context.c.primary, fontWeight: FontWeight.w600),
+              ),
       );
     }
-    return icon != null
-        ? IconButton(onPressed: onTap, icon: AppIcon(icon!), tooltip: tooltip ?? label)
-        : TextButton(onPressed: onTap, child: Text(label!));
+    return icon != null ? IconButton(onPressed: onTap, icon: AppIcon(icon!), tooltip: tooltip ?? label) : TextButton(onPressed: onTap, child: Text(label!));
   }
 }
 
@@ -230,14 +268,25 @@ class Section extends StatelessWidget {
         ? null
         : Padding(
             padding: EdgeInsets.fromLTRB(ios ? 20 : (flush ? 16 : 32), ios ? 0 : 20, ios ? 20 : 32, ios ? 6 : 8),
-            child: Row(children: [
-              Expanded(child: Text(title!, style: t.section, maxLines: 1, overflow: TextOverflow.ellipsis)),
-              if (trailing != null) DefaultTextStyle(style: t.label.copyWith(fontFeatures: const [FontFeature.tabularFigures()]), child: trailing!),
-            ]),
+            child: Row(
+              children: [
+                Expanded(
+                  child: Text(title!, style: t.section, maxLines: 1, overflow: TextOverflow.ellipsis),
+                ),
+                if (trailing != null)
+                  DefaultTextStyle(
+                    style: t.label.copyWith(fontFeatures: const [FontFeature.tabularFigures()]),
+                    child: trailing!,
+                  ),
+              ],
+            ),
           );
     Widget list;
     if (flush) {
-      list = Padding(padding: const EdgeInsets.symmetric(horizontal: 16), child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: children));
+      list = Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 16),
+        child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: children),
+      );
     } else if (ios) {
       list = Padding(
         padding: const EdgeInsets.symmetric(horizontal: 16),
@@ -245,59 +294,59 @@ class Section extends StatelessWidget {
           borderRadius: BorderRadius.circular(12),
           child: ColoredBox(
             color: c.raised,
-            child: Column(children: [
-              for (var i = 0; i < children.length; i++) ...[
-                if (i > 0) Padding(padding: const EdgeInsets.only(left: 72), child: Container(height: .5, color: c.line)),
-                children[i],
+            child: Column(
+              children: [
+                for (var i = 0; i < children.length; i++) ...[
+                  if (i > 0)
+                    Padding(
+                      padding: const EdgeInsets.only(left: 72),
+                      child: Container(height: .5, color: c.line),
+                    ),
+                  children[i],
+                ],
               ],
-            ]),
+            ),
           ),
         ),
       );
     } else {
       list = Padding(
         padding: const EdgeInsets.symmetric(horizontal: 16),
-        child: Column(children: [
-          for (var i = 0; i < children.length; i++)
-            Padding(
-              padding: EdgeInsets.only(top: i == 0 ? 0 : 2),
-              child: ClipRRect(
-                borderRadius: BorderRadius.vertical(
-                  top: Radius.circular(i == 0 ? 20 : 4),
-                  bottom: Radius.circular(i == children.length - 1 ? 20 : 4),
+        child: Column(
+          children: [
+            for (var i = 0; i < children.length; i++)
+              Padding(
+                padding: EdgeInsets.only(top: i == 0 ? 0 : 2),
+                child: ClipRRect(
+                  borderRadius: BorderRadius.vertical(top: Radius.circular(i == 0 ? 20 : 4), bottom: Radius.circular(i == children.length - 1 ? 20 : 4)),
+                  child: ColoredBox(color: c.card, child: children[i]),
                 ),
-                child: ColoredBox(color: c.card, child: children[i]),
               ),
-            ),
-        ]),
+          ],
+        ),
       );
     }
     return Padding(
       padding: EdgeInsets.only(top: ios && title == null ? 20 : (ios ? 24 : 0)),
-      child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-        ?heading,
-        list,
-        if (footer != null)
-          Padding(padding: EdgeInsets.fromLTRB(ios ? 32 : 32, 8, 32, 0), child: Text(footer!, style: t.label)),
-      ]),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          ?heading,
+          list,
+          if (footer != null)
+            Padding(
+              padding: EdgeInsets.fromLTRB(ios ? 32 : 32, 8, 32, 0),
+              child: Text(footer!, style: t.label),
+            ),
+        ],
+      ),
     );
   }
 }
 
 /// One row: a leading circle, a title with a line under it, and a figure on the right.
 class Tile extends StatelessWidget {
-  const Tile({
-    super.key,
-    this.leading,
-    required this.title,
-    this.subtitle,
-    this.subtitleColor,
-    this.trailing,
-    this.trailingSub,
-    this.onTap,
-    this.chevron,
-    this.dense = false,
-  });
+  const Tile({super.key, this.leading, required this.title, this.subtitle, this.subtitleColor, this.trailing, this.trailingSub, this.onTap, this.chevron, this.dense = false});
 
   final Widget? leading;
   final String title;
@@ -321,30 +370,43 @@ class Tile extends StatelessWidget {
       constraints: BoxConstraints(minHeight: dense ? 52 : (ios ? 60 : 64)),
       child: Padding(
         padding: EdgeInsets.fromLTRB(16, dense ? 8 : 12, showChevron ? 8 : 16, dense ? 8 : 12),
-        child: Row(children: [
-          if (leading != null) ...[leading!, const SizedBox(width: 16)],
-          Expanded(
-            child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
-              Text(title, style: t.body, maxLines: 1, overflow: TextOverflow.ellipsis),
-              if (subtitle != null)
-                Text(subtitle!, style: t.support.copyWith(color: subtitleColor), maxLines: 1, overflow: TextOverflow.ellipsis),
-            ]),
-          ),
-          if (trailing != null) ...[
-            const SizedBox(width: 12),
-            Column(crossAxisAlignment: CrossAxisAlignment.end, mainAxisSize: MainAxisSize.min, children: [
-              DefaultTextStyle(style: t.amount, child: trailing!),
-              if (trailingSub != null) Text(trailingSub!, style: t.support, maxLines: 1),
-            ]),
+        child: Row(
+          children: [
+            if (leading != null) ...[leading!, const SizedBox(width: 16)],
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Text(title, style: t.body, maxLines: 1, overflow: TextOverflow.ellipsis),
+                  if (subtitle != null)
+                    Text(
+                      subtitle!,
+                      style: t.support.copyWith(color: subtitleColor),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                ],
+              ),
+            ),
+            if (trailing != null) ...[
+              const SizedBox(width: 12),
+              Column(
+                crossAxisAlignment: CrossAxisAlignment.end,
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  DefaultTextStyle(style: t.amount, child: trailing!),
+                  if (trailingSub != null) Text(trailingSub!, style: t.support, maxLines: 1),
+                ],
+              ),
+            ],
+            if (showChevron) ...[const SizedBox(width: 6), Icon(CupertinoIcons.chevron_forward, size: 16, color: c.outline.withValues(alpha: .7))],
           ],
-          if (showChevron) ...[const SizedBox(width: 6), Icon(CupertinoIcons.chevron_forward, size: 16, color: c.outline.withValues(alpha: .7))],
-        ]),
+        ),
       ),
     );
     if (onTap == null) return row;
-    return ios
-        ? _IosPress(onTap: onTap!, child: row)
-        : InkWell(onTap: onTap, child: row);
+    return ios ? _IosPress(onTap: onTap!, child: row) : InkWell(onTap: onTap, child: row);
   }
 }
 
@@ -361,13 +423,13 @@ class _IosPressState extends State<_IosPress> {
   bool down = false;
   @override
   Widget build(BuildContext context) => GestureDetector(
-        behavior: HitTestBehavior.opaque,
-        onTapDown: (_) => setState(() => down = true),
-        onTapCancel: () => setState(() => down = false),
-        onTapUp: (_) => setState(() => down = false),
-        onTap: widget.onTap,
-        child: ColoredBox(color: down ? context.c.line.withValues(alpha: .6) : Colors.transparent, child: widget.child),
-      );
+    behavior: HitTestBehavior.opaque,
+    onTapDown: (_) => setState(() => down = true),
+    onTapCancel: () => setState(() => down = false),
+    onTapUp: (_) => setState(() => down = false),
+    onTap: widget.onTap,
+    child: ColoredBox(color: down ? context.c.line.withValues(alpha: .6) : Colors.transparent, child: widget.child),
+  );
 }
 
 /// The 40 dp circle at the start of a row: a person's initials or an icon.
@@ -388,7 +450,10 @@ class Badge40 extends StatelessWidget {
       decoration: BoxDecoration(color: background ?? c.mint, shape: BoxShape.circle),
       child: icon != null
           ? AppIcon(icon!, size: size * .55, color: fg)
-          : Text(text ?? '', style: context.t.label.copyWith(color: fg, fontSize: size * .36, fontWeight: FontWeight.w600, height: 1)),
+          : Text(
+              text ?? '',
+              style: context.t.label.copyWith(color: fg, fontSize: size * .36, fontWeight: FontWeight.w600, height: 1),
+            ),
     );
   }
 }
@@ -418,7 +483,15 @@ class Avatar extends StatelessWidget {
   Widget build(BuildContext context) {
     final badge = Badge40(text: initials, size: size);
     if (photo == null) return badge;
-    return ClipOval(child: SizedBox.square(dimension: size, child: RefImage(photo!, placeholder: _DemoFace(initials: initials, size: size))));
+    return ClipOval(
+      child: SizedBox.square(
+        dimension: size,
+        child: RefImage(
+          photo!,
+          placeholder: _DemoFace(initials: initials, size: size),
+        ),
+      ),
+    );
   }
 }
 
@@ -432,11 +505,31 @@ class _DemoFace extends StatelessWidget {
     final c = context.c;
     return Container(
       color: c.heroSoft,
-      child: Stack(alignment: Alignment.center, children: [
-        Positioned(bottom: -size * .32, child: Container(width: size * .86, height: size * .66, decoration: BoxDecoration(color: c.hero.withValues(alpha: .28), shape: BoxShape.circle))),
-        Positioned(top: size * .16, child: Container(width: size * .42, height: size * .42, decoration: BoxDecoration(color: c.hero.withValues(alpha: .28), shape: BoxShape.circle))),
-        Text(initials, style: context.t.label.copyWith(color: c.onMint, fontSize: size * .3, fontWeight: FontWeight.w700, height: 1)),
-      ]),
+      child: Stack(
+        alignment: Alignment.center,
+        children: [
+          Positioned(
+            bottom: -size * .32,
+            child: Container(
+              width: size * .86,
+              height: size * .66,
+              decoration: BoxDecoration(color: c.hero.withValues(alpha: .28), shape: BoxShape.circle),
+            ),
+          ),
+          Positioned(
+            top: size * .16,
+            child: Container(
+              width: size * .42,
+              height: size * .42,
+              decoration: BoxDecoration(color: c.hero.withValues(alpha: .28), shape: BoxShape.circle),
+            ),
+          ),
+          Text(
+            initials,
+            style: context.t.label.copyWith(color: c.onMint, fontSize: size * .3, fontWeight: FontWeight.w700, height: 1),
+          ),
+        ],
+      ),
     );
   }
 }
@@ -460,15 +553,28 @@ class SummaryCard extends StatelessWidget {
       child: Container(
         padding: const EdgeInsets.all(20),
         decoration: BoxDecoration(color: hero ? c.hero : (context.ios ? c.raised : c.card), borderRadius: BorderRadius.circular(context.ios ? 20 : 28)),
-        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          Row(children: [
-            Expanded(child: Text(label, style: t.label.copyWith(color: fg.withValues(alpha: hero ? .82 : 1), fontWeight: FontWeight.w500))),
-            ?trailing,
-          ]),
-          const SizedBox(height: 4),
-          FitText(value, style: t.big.copyWith(color: fg)),
-          if (children.isNotEmpty) ...[const SizedBox(height: 16), ...children],
-        ]),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              children: [
+                Expanded(
+                  child: Text(
+                    label,
+                    style: t.label.copyWith(
+                      color: fg.withValues(alpha: hero ? .82 : 1),
+                      fontWeight: FontWeight.w500,
+                    ),
+                  ),
+                ),
+                ?trailing,
+              ],
+            ),
+            const SizedBox(height: 4),
+            FitText(value, style: t.big.copyWith(color: fg)),
+            if (children.isNotEmpty) ...[const SizedBox(height: 16), ...children],
+          ],
+        ),
       ),
     );
   }
@@ -483,17 +589,27 @@ class Figures extends StatelessWidget {
   Widget build(BuildContext context) {
     final c = context.c, t = context.t;
     final fg = onHero ? c.onHero : c.text;
-    return Row(children: [
-      for (var i = 0; i < items.length; i++) ...[
-        if (i > 0) Container(width: 1, height: 36, margin: const EdgeInsets.symmetric(horizontal: 16), color: fg.withValues(alpha: .18)),
-        Expanded(
-          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            Text(items[i].$1, style: t.label.copyWith(color: fg.withValues(alpha: onHero ? .78 : 1)), maxLines: 1, overflow: TextOverflow.ellipsis),
-            FitText(items[i].$2, style: t.amount.copyWith(color: fg)),
-          ]),
-        ),
+    return Row(
+      children: [
+        for (var i = 0; i < items.length; i++) ...[
+          if (i > 0) Container(width: 1, height: 36, margin: const EdgeInsets.symmetric(horizontal: 16), color: fg.withValues(alpha: .18)),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  items[i].$1,
+                  style: t.label.copyWith(color: fg.withValues(alpha: onHero ? .78 : 1)),
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                ),
+                FitText(items[i].$2, style: t.amount.copyWith(color: fg)),
+              ],
+            ),
+          ),
+        ],
       ],
-    ]);
+    );
   }
 }
 
@@ -504,8 +620,11 @@ class FitText extends StatelessWidget {
   final TextStyle style;
   final Alignment align;
   @override
-  Widget build(BuildContext context) =>
-      FittedBox(fit: BoxFit.scaleDown, alignment: align, child: Text(text, style: style, maxLines: 1, softWrap: false));
+  Widget build(BuildContext context) => FittedBox(
+    fit: BoxFit.scaleDown,
+    alignment: align,
+    child: Text(text, style: style, maxLines: 1, softWrap: false),
+  );
 }
 
 /// An amount in a row: the full figure when it fits, the short form (1.2M) when it doesn't.
@@ -518,12 +637,18 @@ class Amount extends StatelessWidget {
   Widget build(BuildContext context) {
     final s = style ?? DefaultTextStyle.of(context).style;
     final full = (sign ?? '') + money(value);
-    return LayoutBuilder(builder: (context, box) {
-      if (!box.hasBoundedWidth) return Text(full, style: s, maxLines: 1, semanticsLabel: full);
-      final tp = TextPainter(text: TextSpan(text: full, style: s), textDirection: TextDirection.ltr, textScaler: MediaQuery.textScalerOf(context))..layout();
-      final text = tp.width <= box.maxWidth ? full : (sign ?? '') + moneyShort(value);
-      return Text(text, style: s, maxLines: 1, semanticsLabel: full);
-    });
+    return LayoutBuilder(
+      builder: (context, box) {
+        if (!box.hasBoundedWidth) return Text(full, style: s, maxLines: 1, semanticsLabel: full);
+        final tp = TextPainter(
+          text: TextSpan(text: full, style: s),
+          textDirection: TextDirection.ltr,
+          textScaler: MediaQuery.textScalerOf(context),
+        )..layout();
+        final text = tp.width <= box.maxWidth ? full : (sign ?? '') + moneyShort(value);
+        return Text(text, style: s, maxLines: 1, semanticsLabel: full);
+      },
+    );
   }
 }
 
@@ -540,10 +665,17 @@ class Bar extends StatelessWidget {
       borderRadius: BorderRadius.circular(height / 2),
       child: SizedBox(
         height: height,
-        child: Stack(children: [
-          Positioned.fill(child: ColoredBox(color: track ?? c.mint)),
-          FractionallySizedBox(widthFactor: value.clamp(0, 1).toDouble(), heightFactor: 1, alignment: AlignmentDirectional.centerStart, child: ColoredBox(color: color ?? c.primary)),
-        ]),
+        child: Stack(
+          children: [
+            Positioned.fill(child: ColoredBox(color: track ?? c.mint)),
+            FractionallySizedBox(
+              widthFactor: value.clamp(0, 1).toDouble(),
+              heightFactor: 1,
+              alignment: AlignmentDirectional.centerStart,
+              child: ColoredBox(color: color ?? c.primary),
+            ),
+          ],
+        ),
       ),
     );
   }
@@ -567,10 +699,14 @@ class MainButton extends StatelessWidget {
     final c = context.c;
     final bg = danger ? c.danger : (tone ? c.mint : c.primary);
     final fg = danger ? c.onPrimary : (tone ? c.onMint : c.onPrimary);
-    final child = Row(mainAxisSize: MainAxisSize.min, mainAxisAlignment: MainAxisAlignment.center, children: [
-      if (icon != null) ...[AppIcon(icon!, size: 20, color: onTap == null ? null : fg), const SizedBox(width: 8)],
-      Flexible(child: Text(label, maxLines: 1, overflow: TextOverflow.ellipsis)),
-    ]);
+    final child = Row(
+      mainAxisSize: MainAxisSize.min,
+      mainAxisAlignment: MainAxisAlignment.center,
+      children: [
+        if (icon != null) ...[AppIcon(icon!, size: 20, color: onTap == null ? null : fg), const SizedBox(width: 8)],
+        Flexible(child: Text(label, maxLines: 1, overflow: TextOverflow.ellipsis)),
+      ],
+    );
     if (context.ios) {
       return SizedBox(
         width: double.infinity,
@@ -581,7 +717,13 @@ class MainButton extends StatelessWidget {
           disabledColor: c.line,
           borderRadius: BorderRadius.circular(14),
           onPressed: onTap,
-          child: DefaultTextStyle(style: context.t.headline.copyWith(color: onTap == null ? c.outline : fg), child: IconTheme(data: IconThemeData(color: fg), child: child)),
+          child: DefaultTextStyle(
+            style: context.t.headline.copyWith(color: onTap == null ? c.outline : fg),
+            child: IconTheme(
+              data: IconThemeData(color: fg),
+              child: child,
+            ),
+          ),
         ),
       );
     }
@@ -590,7 +732,12 @@ class MainButton extends StatelessWidget {
       height: 48,
       child: FilledButton(
         onPressed: onTap,
-        style: FilledButton.styleFrom(backgroundColor: bg, foregroundColor: fg, shape: const StadiumBorder(), textStyle: context.t.headline.copyWith(fontSize: 14, height: 20 / 14)),
+        style: FilledButton.styleFrom(
+          backgroundColor: bg,
+          foregroundColor: fg,
+          shape: const StadiumBorder(),
+          textStyle: context.t.headline.copyWith(fontSize: 14, height: 20 / 14),
+        ),
         child: child,
       ),
     );
@@ -615,14 +762,23 @@ class SmallButton extends StatelessWidget {
         color: bg,
         borderRadius: BorderRadius.circular(18),
         onPressed: onTap,
-        child: Text(label, style: context.t.support.copyWith(color: fg, fontWeight: FontWeight.w600)),
+        child: Text(
+          label,
+          style: context.t.support.copyWith(color: fg, fontWeight: FontWeight.w600),
+        ),
       );
     }
     return SizedBox(
       height: 40,
       child: FilledButton(
         onPressed: onTap,
-        style: FilledButton.styleFrom(backgroundColor: bg, foregroundColor: fg, shape: const StadiumBorder(), padding: const EdgeInsets.symmetric(horizontal: 20), textStyle: context.t.label.copyWith(fontSize: 14, height: 20 / 14)),
+        style: FilledButton.styleFrom(
+          backgroundColor: bg,
+          foregroundColor: fg,
+          shape: const StadiumBorder(),
+          padding: const EdgeInsets.symmetric(horizontal: 20),
+          textStyle: context.t.label.copyWith(fontSize: 14, height: 20 / 14),
+        ),
         child: Text(label),
       ),
     );
@@ -646,38 +802,49 @@ class Choice<T extends Object> extends StatelessWidget {
           backgroundColor: c.card,
           thumbColor: c.raised,
           onValueChanged: (v) => v == null ? null : onChanged(v),
-          children: {for (final (v, l) in options) v: Padding(padding: const EdgeInsets.symmetric(vertical: 6), child: Text(l, style: t.support.copyWith(color: c.text, fontWeight: FontWeight.w500)))},
+          children: {
+            for (final (v, l) in options)
+              v: Padding(
+                padding: const EdgeInsets.symmetric(vertical: 6),
+                child: Text(
+                  l,
+                  style: t.support.copyWith(color: c.text, fontWeight: FontWeight.w500),
+                ),
+              ),
+          },
         ),
       );
     }
-    return Row(children: [
-      for (var i = 0; i < options.length; i++) ...[
-        if (i > 0) const SizedBox(width: 2),
-        Expanded(
-          child: Material(
-            color: options[i].$1 == value ? c.primary : c.card,
-            shape: options[i].$1 == value
-                ? const StadiumBorder()
-                : RoundedRectangleBorder(
-                    borderRadius: BorderRadius.horizontal(
-                      left: Radius.circular(i == 0 ? 20 : 8),
-                      right: Radius.circular(i == options.length - 1 ? 20 : 8),
+    return Row(
+      children: [
+        for (var i = 0; i < options.length; i++) ...[
+          if (i > 0) const SizedBox(width: 2),
+          Expanded(
+            child: Material(
+              color: options[i].$1 == value ? c.primary : c.card,
+              shape: options[i].$1 == value
+                  ? const StadiumBorder()
+                  : RoundedRectangleBorder(
+                      borderRadius: BorderRadius.horizontal(left: Radius.circular(i == 0 ? 20 : 8), right: Radius.circular(i == options.length - 1 ? 20 : 8)),
+                    ),
+              child: InkWell(
+                customBorder: const StadiumBorder(),
+                onTap: () => onChanged(options[i].$1),
+                child: SizedBox(
+                  height: 40,
+                  child: Center(
+                    child: Text(
+                      options[i].$2,
+                      style: t.label.copyWith(fontSize: 14, height: 20 / 14, color: options[i].$1 == value ? c.onPrimary : c.text),
                     ),
                   ),
-            child: InkWell(
-              customBorder: const StadiumBorder(),
-              onTap: () => onChanged(options[i].$1),
-              child: SizedBox(
-                height: 40,
-                child: Center(
-                  child: Text(options[i].$2, style: t.label.copyWith(fontSize: 14, height: 20 / 14, color: options[i].$1 == value ? c.onPrimary : c.text)),
                 ),
               ),
             ),
           ),
-        ),
+        ],
       ],
-    ]);
+    );
   }
 }
 
@@ -687,9 +854,7 @@ class Toggle extends StatelessWidget {
   final bool value;
   final ValueChanged<bool> onChanged;
   @override
-  Widget build(BuildContext context) => context.ios
-      ? CupertinoSwitch(value: value, onChanged: onChanged, activeTrackColor: context.c.primary)
-      : Switch(value: value, onChanged: onChanged);
+  Widget build(BuildContext context) => context.ios ? CupertinoSwitch(value: value, onChanged: onChanged, activeTrackColor: context.c.primary) : Switch(value: value, onChanged: onChanged);
 }
 
 // ── Sheets and dialogs ───────────────────────────────────────────────────
@@ -697,9 +862,11 @@ class Toggle extends StatelessWidget {
 /// A sheet over the current screen: Material's bottom sheet, or an iOS page sheet.
 Future<T?> showSheet<T>(BuildContext context, {required String title, required Widget Function(BuildContext) builder, String? done, bool full = false}) {
   if (context.ios) {
-    return Navigator.of(context).push<T>(CupertinoSheetRoute<T>(
-      scrollableBuilder: (ctx, controller) => _IosSheet(title: title, child: builder(ctx)),
-    ));
+    return Navigator.of(context).push<T>(
+      CupertinoSheetRoute<T>(
+        scrollableBuilder: (ctx, controller) => _IosSheet(title: title, child: builder(ctx)),
+      ),
+    );
   }
   return showModalBottomSheet<T>(
     context: context,
@@ -709,10 +876,17 @@ Future<T?> showSheet<T>(BuildContext context, {required String title, required W
     backgroundColor: context.c.bg,
     builder: (ctx) => Padding(
       padding: EdgeInsets.only(bottom: MediaQuery.viewInsetsOf(ctx).bottom),
-      child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-        Padding(padding: const EdgeInsets.fromLTRB(24, 0, 24, 8), child: Text(title, style: ctx.t.title)),
-        Flexible(child: SingleChildScrollView(child: builder(ctx))),
-      ]),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Padding(
+            padding: const EdgeInsets.fromLTRB(24, 0, 24, 8),
+            child: Text(title, style: ctx.t.title),
+          ),
+          Flexible(child: SingleChildScrollView(child: builder(ctx))),
+        ],
+      ),
     ),
   );
 }
@@ -723,16 +897,21 @@ class _IosSheet extends StatelessWidget {
   final Widget child;
   @override
   Widget build(BuildContext context) => CupertinoPageScaffold(
-        backgroundColor: context.c.bg,
-        navigationBar: CupertinoNavigationBar(
-          middle: Text(title),
-          backgroundColor: context.c.bg,
-          border: null,
-          automaticallyImplyLeading: false,
-          leading: CupertinoButton(padding: EdgeInsets.zero, onPressed: () => Navigator.of(context).maybePop(), child: const Text('Cancel')),
-        ),
-        child: SafeArea(child: Material(type: MaterialType.transparency, child: SingleChildScrollView(child: child))),
-      );
+    backgroundColor: context.c.bg,
+    navigationBar: CupertinoNavigationBar(
+      middle: Text(title),
+      backgroundColor: context.c.bg,
+      border: null,
+      automaticallyImplyLeading: false,
+      leading: CupertinoButton(padding: EdgeInsets.zero, onPressed: () => Navigator.of(context).maybePop(), child: const Text('Cancel')),
+    ),
+    child: SafeArea(
+      child: Material(
+        type: MaterialType.transparency,
+        child: SingleChildScrollView(child: child),
+      ),
+    ),
+  );
 }
 
 /// Asks before something that can't be undone.
@@ -753,7 +932,78 @@ Future<bool> confirm(BuildContext context, {required String title, String? body,
 
 Widget _dialogAction(BuildContext context, String label, VoidCallback onTap, {bool danger = false, bool main = false}) => context.ios
     ? CupertinoDialogAction(onPressed: onTap, isDestructiveAction: danger, isDefaultAction: main && !danger, child: Text(label))
-    : TextButton(onPressed: onTap, child: Text(label, style: danger ? TextStyle(color: context.c.danger) : null));
+    : TextButton(
+        onPressed: onTap,
+        child: Text(label, style: danger ? TextStyle(color: context.c.danger) : null),
+      );
 
 /// A light tap of feedback on a choice, as both platforms do for pickers and steppers.
 void tick() => HapticFeedback.selectionClick();
+
+// ── Computer screens ─────────────────────────────────────────────────────
+
+/// A computer or tablet held sideways: the app shows a sidebar and wide tables instead of tabs and rows.
+bool isWide(BuildContext context) => MediaQuery.sizeOf(context).width >= 1000;
+
+/// A column of a [WideTable]: its heading, its share of the width, and whether it holds figures.
+typedef Col = ({String label, int flex, bool end});
+
+Col col(String label, {int flex = 2, bool end = false}) => (label: label, flex: flex, end: end);
+
+/// A plain table for a computer screen: a heading row and rows that can be opened.
+class WideTable extends StatelessWidget {
+  const WideTable({super.key, required this.columns, required this.rows, this.onTap});
+  final List<Col> columns;
+  final List<List<Widget>> rows;
+  final void Function(int index)? onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.c, t = context.t;
+    Widget line(List<Widget> cells, {bool head = false}) => Padding(
+      padding: EdgeInsets.symmetric(horizontal: 20, vertical: head ? 12 : 14),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.center,
+        children: [
+          for (final (i, cell) in cells.indexed) ...[
+            if (i > 0) const SizedBox(width: 16),
+            Expanded(
+              flex: columns[i].flex,
+              child: Align(
+                alignment: columns[i].end ? Alignment.centerRight : Alignment.centerLeft,
+                child: DefaultTextStyle(
+                  style: (head ? t.label : t.body).copyWith(fontFeatures: const [FontFeature.tabularFigures()]),
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
+                  child: cell,
+                ),
+              ),
+            ),
+          ],
+        ],
+      ),
+    );
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 16),
+      child: ClipRRect(
+        borderRadius: BorderRadius.circular(context.ios ? 12 : 20),
+        child: ColoredBox(
+          color: context.ios ? c.raised : c.card,
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              line([for (final k in columns) Text(k.label)], head: true),
+              for (final (i, r) in rows.indexed) ...[
+                Container(height: 1, color: c.line),
+                Material(
+                  type: MaterialType.transparency,
+                  child: InkWell(onTap: onTap == null ? null : () => onTap!(i), child: line(r)),
+                ),
+              ],
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}

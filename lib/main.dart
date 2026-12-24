@@ -11,10 +11,19 @@ void main() {
   var demo = false;
   if (kIsWeb) {
     final q = Uri.base.queryParameters;
-    platform = switch (q['platform']) { 'ios' => TargetPlatform.iOS, 'android' => TargetPlatform.android, _ => null };
+    platform = switch (q['platform']) {
+      'ios' => TargetPlatform.iOS,
+      'android' => TargetPlatform.android,
+      _ => null,
+    };
     demo = q.containsKey('demo');
   }
   final container = ProviderContainer();
   if (demo) container.read(groupProvider.notifier).openDemo();
-  runApp(UncontrolledProviderScope(container: container, child: ImaraApp(platform: platform)));
+  runApp(
+    UncontrolledProviderScope(
+      container: container,
+      child: ImaraApp(platform: platform),
+    ),
+  );
 }

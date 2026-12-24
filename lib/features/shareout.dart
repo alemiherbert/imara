@@ -22,28 +22,34 @@ class ShareOutScreen extends ConsumerWidget {
     return AppPage(
       title: 'Share-out',
       slivers: [
-        box(SummaryCard(
-          hero: true,
-          label: 'One share is worth',
-          value: cur.format(out.perShare.floor()),
-          trailing: Pill('+${(out.growth * 100).toStringAsFixed(1)}%', tone: Tone.warn),
-          children: [Figures(onHero: true, items: [('Bought at', money(g.rules.shareValue)), ('To share', money(out.fund))])],
-        )),
-        box(Section(
-          title: 'If the cycle ended today',
-          footer: out.remainder > 0 ? '${cur.format(out.remainder)} left after rounding goes to the social fund.' : null,
-          children: [
-            for (final r in rows)
-              Tile(
-                leading: Badge40(text: r.member.initials, background: r.paysIn ? c.dangerSoft : null, foreground: r.paysIn ? c.onDangerSoft : null),
-                title: r.member.name,
-                subtitle: r.debt > 0 ? '${r.shares} shares · less loan ${money(r.debt)}' : '${r.shares} shares · saved ${money(r.saved)}',
-                subtitleColor: r.paysIn ? c.danger : null,
-                trailing: r.paysIn ? Amount(-r.net, sign: 'pays ') : Amount(r.net),
-                trailingSub: r.paysIn ? null : '+${money(r.profit)}',
-              ),
-          ],
-        )),
+        box(
+          SummaryCard(
+            hero: true,
+            label: 'One share is worth',
+            value: cur.format(out.perShare.floor()),
+            trailing: Pill('+${(out.growth * 100).toStringAsFixed(1)}%', tone: Tone.warn),
+            children: [
+              Figures(onHero: true, items: [('Bought at', money(g.rules.shareValue)), ('To share', money(out.fund))]),
+            ],
+          ),
+        ),
+        box(
+          Section(
+            title: 'If the cycle ended today',
+            footer: out.remainder > 0 ? '${cur.format(out.remainder)} left after rounding goes to the social fund.' : null,
+            children: [
+              for (final r in rows)
+                Tile(
+                  leading: Badge40(text: r.member.initials, background: r.paysIn ? c.dangerSoft : null, foreground: r.paysIn ? c.onDangerSoft : null),
+                  title: r.member.name,
+                  subtitle: r.debt > 0 ? '${r.shares} shares · less loan ${money(r.debt)}' : '${r.shares} shares · saved ${money(r.saved)}',
+                  subtitleColor: r.paysIn ? c.danger : null,
+                  trailing: r.paysIn ? Amount(-r.net, sign: 'pays ') : Amount(r.net),
+                  trailingSub: r.paysIn ? null : '+${money(r.profit)}',
+                ),
+            ],
+          ),
+        ),
       ],
     );
   }
