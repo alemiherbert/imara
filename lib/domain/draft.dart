@@ -19,10 +19,13 @@ extension StageName on Stage {
 }
 
 class NewLoan {
-  const NewLoan(this.memberId, this.amount, this.term);
+  const NewLoan(this.memberId, this.amount, this.term, {this.requestId});
   final String memberId;
   final int amount;
   final Term term;
+
+  /// The agreed request this loan was asked for in, if it needed agreement.
+  final String? requestId;
 }
 
 class Draft {

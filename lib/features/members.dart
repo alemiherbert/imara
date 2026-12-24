@@ -11,6 +11,7 @@ import '../domain/access.dart';
 import '../domain/ledger.dart';
 import '../domain/model.dart';
 import '../ui/inputs.dart';
+import 'approvals.dart';
 import '../ui/kit.dart';
 import '../ui/theme.dart';
 import 'access.dart';
@@ -436,7 +437,7 @@ Future<void> editMember(BuildContext context, WidgetRef ref, {Member? member}) a
     title: member == null ? 'New member' : 'Edit member',
     builder: (_) => MemberForm(member: member, nextId: 'm${g.members.length}${DateTime.now().microsecond}'),
   );
-  if (m != null) ref.read(groupProvider.notifier).saveMember(m);
+  if (m != null && context.mounted) afterAsk(context, ref.read(groupProvider.notifier).saveMember(m));
 }
 
 class MemberForm extends StatefulWidget {

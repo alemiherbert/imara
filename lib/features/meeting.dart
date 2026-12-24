@@ -8,12 +8,14 @@ import 'package:material_ui/material_ui.dart';
 import '../core/format.dart';
 import '../core/money.dart';
 import '../data/store.dart';
+import '../domain/approval.dart';
 import '../domain/draft.dart';
 import '../domain/ledger.dart';
 import '../domain/model.dart';
 import '../ui/inputs.dart';
 import '../ui/kit.dart';
 import '../ui/theme.dart';
+import 'approvals.dart';
 
 class MeetingScreen extends ConsumerWidget {
   const MeetingScreen({super.key});
@@ -80,7 +82,7 @@ class MeetingScreen extends ConsumerWidget {
             Stage.shares => _shares(context, g, d, store),
             Stage.repay => _repay(context, g, d, store),
             Stage.fines => _fines(context, g, d, store),
-            Stage.loans => _loans(context, g, d, store),
+            Stage.loans => _loans(context, ref, g, d, store),
             Stage.close => _close(context, g, d, store),
           },
         ],
@@ -589,10 +591,19 @@ class _FineSheetState extends State<_FineSheet> {
 
 // ── New loans ────────────────────────────────────────────────────────────
 
-List<Widget> _loans(BuildContext context, Group g, Draft d, MeetingStore store) {
+List<Widget> _loans(BuildContext context, WidgetRef ref, Group g, Draft d, MeetingStore store) {
   final cur = g.rules.currency;
   final left = d.expected(g);
   final borrowing = d.loans.map((l) => l.memberId).toSet();
+  final using = d.loans.map((l) => l.requestId).toSet();
+  final agreed = [
+    for (final r in g.loansToGive())
+      if (!using.contains(r.id)) r,
+  ];
+  final asked = [
+    for (final r in g.requests)
+      if (r.open && r.change is LoanAsk) r,
+  ];
   return [
     box(
       Section(
@@ -637,28 +648,80 @@ List<Widget> _loans(BuildContext context, Group g, Draft d, MeetingStore store) 
                     final n = await showSheet<NewLoan>(
                       context,
                       title: 'Loan to ${m.firstName}',
-                      builder: (_) => _LoanSheet(group: g, member: m, cap: cap(m), date: d.date),
+                      builder: (_) => LoanSheet(group: g, member: m, cap: cap(m), date: d.date),
                     );
-                    if (n != null) store.edit((x) => x.copyWith(loans: [...x.loans, n]));
+                    if (n == null || !context.mounted) return;
+                    if (g.gateFor(LoanAsk(n.memberId, n.amount, n.term)) == null) {
+                      store.edit((x) => x.copyWith(loans: [...x.loans, n]));
+                    } else {
+                      ref.read(groupProvider.notifier).askLoan(n.memberId, n.amount, n.term);
+                      tell(context, 'Sent for agreement. It shows here to give once agreed.');
+                    }
                   },
           ),
         ],
       ),
     ),
+    if (agreed.isNotEmpty || asked.isNotEmpty)
+      box(
+        Section(
+          title: 'Agreed between meetings',
+          children: [
+            for (final r in agreed)
+              Builder(
+                builder: (context) {
+                  final a = r.change as LoanAsk, m = g.member(a.memberId);
+                  final blocked = !d.here(m.id) ? 'Not here today' : (a.amount > left ? 'Not enough in the box' : null);
+                  return Tile(
+                    leading: Avatar(initials: m.initials, photo: m.identity.photo),
+                    title: m.name,
+                    subtitle: blocked ?? '${a.term.label} · agreed ${dayShort(r.decided!)}',
+                    subtitleColor: blocked == null ? null : context.c.danger,
+                    trailing: SmallButton(
+                      'Give ${moneyShort(a.amount)}',
+                      filled: true,
+                      onTap: blocked != null
+                          ? null
+                          : () => store.edit(
+                              (x) => x.copyWith(
+                                loans: [
+                                  ...x.loans,
+                                  NewLoan(a.memberId, a.amount, a.term, requestId: r.id),
+                                ],
+                              ),
+                            ),
+                    ),
+                  );
+                },
+              ),
+            for (final r in asked)
+              Tile(
+                leading: Badge40(icon: Ic.clock, background: context.c.brass, foreground: context.c.onBrass),
+                title: g.member((r.change as LoanAsk).memberId).name,
+                subtitle: 'Waiting · ${standing(g, r)}',
+                trailing: Amount((r.change as LoanAsk).amount),
+                onTap: () => openRequest(context, r.id),
+              ),
+          ],
+        ),
+      ),
   ];
 }
 
-class _LoanSheet extends StatefulWidget {
-  const _LoanSheet({required this.group, required this.member, required this.cap, required this.date});
+/// How much and for how long. In a meeting it gives the loan, or asks for agreement when the group
+/// requires it for that amount; between meetings ([asking]) it asks for the loan.
+class LoanSheet extends StatefulWidget {
+  const LoanSheet({super.key, required this.group, required this.member, required this.cap, required this.date, this.asking = false});
   final Group group;
   final Member member;
   final int cap;
   final DateTime date;
+  final bool asking;
   @override
-  State<_LoanSheet> createState() => _LoanSheetState();
+  State<LoanSheet> createState() => LoanSheetState();
 }
 
-class _LoanSheetState extends State<_LoanSheet> {
+class LoanSheetState extends State<LoanSheet> {
   final ctl = TextEditingController();
   late Term term = _fit(const Term(12), widget.group.rules.maxTerm);
 
@@ -678,6 +741,12 @@ class _LoanSheetState extends State<_LoanSheet> {
     final charge = chargeFor(v, g.rules.chargeBp, term);
     final max = g.rules.maxTerm;
     final tooLong = max != null && term.days > max.days;
+    final gate = g.gateFor(LoanAsk(widget.member.id, v, term));
+    final label = widget.asking
+        ? (v > 0 ? 'Ask for ${money(v)}' : 'Ask for a loan')
+        : gate == null
+        ? 'Give loan'
+        : 'Ask ${gate.need == 0 ? 'members to vote' : '${gate.need} to agree'}';
     return Padding(
       padding: const EdgeInsets.fromLTRB(24, 16, 24, 24),
       child: Column(
@@ -711,8 +780,23 @@ class _LoanSheetState extends State<_LoanSheet> {
               ],
             ),
           ),
+          if (gate != null) ...[
+            const SizedBox(height: 12),
+            Row(
+              children: [
+                AppIcon(Ic.approval, size: 18, color: c.muted),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: Text(
+                    '${gate.above > 0 ? 'Over ${money(gate.above)}, ' : ''}${gate.vote ? 'members vote on it' : '${gate.need} other ${gate.who.one(gate.need)} must agree'} before it\u2019s given.',
+                    style: t.support,
+                  ),
+                ),
+              ],
+            ),
+          ],
           const SizedBox(height: 24),
-          MainButton('Give loan', onTap: v > 0 && !over && !tooLong ? () => Navigator.pop(context, NewLoan(widget.member.id, v, term)) : null),
+          MainButton(label, onTap: v > 0 && !over && !tooLong ? () => Navigator.pop(context, NewLoan(widget.member.id, v, term)) : null),
         ],
       ),
     );

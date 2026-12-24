@@ -55,6 +55,8 @@ enum Ic {
   eye(Icons.visibility_outlined, CupertinoIcons.eye),
   swap(Icons.swap_horiz, CupertinoIcons.arrow_2_squarepath),
   image(Icons.image_outlined, CupertinoIcons.photo),
+  vote(Icons.how_to_vote_outlined, CupertinoIcons.hand_raised),
+  approval(Icons.task_alt, CupertinoIcons.checkmark_shield, Icons.task_alt, CupertinoIcons.checkmark_shield_fill),
   menu(Icons.menu, CupertinoIcons.line_horizontal_3);
 
   const Ic(this.android, this.ios, [this.androidOn, this.iosOn]);
@@ -167,7 +169,7 @@ class AppPage extends StatelessWidget {
         if (bottom != null) _BottomBar(child: bottom!),
       ],
     );
-    if (isWide(context)) {
+    if (hasSidebar(context)) {
       content = Align(
         alignment: Alignment.topCenter,
         child: ConstrainedBox(
@@ -908,7 +910,11 @@ class _IosSheet extends StatelessWidget {
     child: SafeArea(
       child: Material(
         type: MaterialType.transparency,
-        child: SingleChildScrollView(child: child),
+        child: SingleChildScrollView(
+          child: Center(
+            child: ConstrainedBox(constraints: const BoxConstraints(maxWidth: 640), child: child),
+          ),
+        ),
       ),
     ),
   );
@@ -937,6 +943,9 @@ Widget _dialogAction(BuildContext context, String label, VoidCallback onTap, {bo
         child: Text(label, style: danger ? TextStyle(color: context.c.danger) : null),
       );
 
+/// A short note at the foot of the screen: "Sent for agreement", "Meeting 16 saved".
+void tell(BuildContext context, String text) => ScaffoldMessenger.maybeOf(context)?.showSnackBar(SnackBar(content: Text(text)));
+
 /// A light tap of feedback on a choice, as both platforms do for pickers and steppers.
 void tick() => HapticFeedback.selectionClick();
 
@@ -944,6 +953,9 @@ void tick() => HapticFeedback.selectionClick();
 
 /// A computer or tablet held sideways: the app shows a sidebar and wide tables instead of tabs and rows.
 bool isWide(BuildContext context) => MediaQuery.sizeOf(context).width >= 1000;
+
+/// A tablet, held either way, or a computer: the app shows a sidebar instead of tabs.
+bool hasSidebar(BuildContext context) => MediaQuery.sizeOf(context).width >= 720;
 
 /// A column of a [WideTable]: its heading, its share of the width, and whether it holds figures.
 typedef Col = ({String label, int flex, bool end});

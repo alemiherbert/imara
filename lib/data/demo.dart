@@ -5,6 +5,8 @@ import 'dart:math';
 
 import '../core/format.dart';
 import '../core/money.dart';
+import '../domain/access.dart';
+import '../domain/approval.dart';
 import '../domain/audit.dart';
 import '../domain/model.dart';
 
@@ -160,7 +162,78 @@ Group demoGroup() {
     );
     group = group.copyWith(meetings: List.of(meetings), loans: List.of(loans));
   }
+  // Two admins, so no one of them changes the group alone.
+  group = group.copyWith(
+    members: [for (final m in group.members) m.id == 'm1' ? m.copyWith(level: Level.admin) : m],
+    approvals: Approvals.standard,
+  );
+  group = group.copyWith(requests: _requests(group));
   return group.copyWith(audit: _history(group));
+}
+
+/// Requests and votes in the practice group: some waiting, some decided.
+List<Request> _requests(Group g) {
+  const officers = Gate(need: 1, who: Who.officers);
+  const admins = Gate(need: 1, who: Who.admins);
+  const loans = Gate(need: 2, who: Who.officers, above: 300000);
+  const vote = Gate(vote: true);
+  final margaret = g.member('m8'), agnes = g.member('m7');
+  return [
+    Request(
+      id: 'r1',
+      change: RulesChange(g.rules),
+      title: 'Change the rules',
+      detail: 'late fine ${money(500)} → ${money(1000)}',
+      by: 'm0',
+      at: DateTime(2026, 11, 28, 12, 20),
+      gate: admins,
+      answers: const {'m1': true},
+      outcome: Outcome.agreed,
+      decided: DateTime(2026, 11, 28, 18, 2),
+    ),
+    Request(
+      id: 'r2',
+      change: const LoanAsk('m11', 900000, Term(6, TermUnit.months)),
+      title: 'Lend Apio Betty ${money(900000)}',
+      detail: '6 months · pays back ${money(1440000)}',
+      by: 'm11',
+      at: DateTime(2026, 12, 9, 19, 40),
+      gate: loans,
+      answers: const {'m2': false, 'm1': false, 'm3': false, 'm4': false},
+      outcome: Outcome.refused,
+      decided: DateTime(2026, 12, 11, 8, 15),
+    ),
+    Request(
+      id: 'r3',
+      change: const Motion(),
+      title: 'Buy a tent and 50 chairs to hire out',
+      detail: 'About ${money(2400000)} from the social fund; hire income goes back into it',
+      by: 'm0',
+      at: DateTime(2026, 12, 19, 12, 5),
+      gate: vote,
+      answers: const {'m0': true, 'm1': true, 'm2': true, 'm4': true, 'm6': false, 'm7': true, 'm9': true, 'm10': false, 'm12': true, 'm14': false, 'm15': true},
+    ),
+    Request(
+      id: 'r4',
+      change: const LoanAsk('m8', 320000, Term(3, TermUnit.months)),
+      title: 'Lend ${margaret.name} ${money(320000)}',
+      detail: '3 months · pays back ${money(416000)}',
+      by: 'm8',
+      at: DateTime(2026, 12, 22, 20, 14),
+      gate: loans,
+      answers: const {'m2': true},
+    ),
+    Request(id: 'r5', change: const LevelChange('m7', Level.officer), title: 'Make ${agnes.name} an officer', detail: 'now a member', by: 'm1', at: DateTime(2026, 12, 23, 9, 31), gate: admins),
+    Request(
+      id: 'r6',
+      change: NewMember(Member(id: 'm20', name: 'Nyakato Doreen', phone: _phone(20))),
+      title: 'Add Nyakato Doreen',
+      detail: phone(_phone(20)),
+      by: 'm2',
+      at: DateTime(2026, 12, 23, 17, 48),
+      gate: officers,
+    ),
+  ];
 }
 
 const _places = ['Kireka', 'Namugongo', 'Kyaliwajjala', 'Bweyogerere', 'Seeta', 'Kira', 'Mbalwa', 'Nsasa'];
@@ -198,6 +271,25 @@ List<AuditEntry> _history(Group g) {
     (DateTime(2026, 10, 24, 12, 4), 'm0', AuditKind.rules, 'Changed the rules', 'fine for a ringing phone ${money(1000)} → ${money(500)}'),
     (DateTime(2026, 11, 7, 12, 18), 'm2', AuditKind.member, 'Changed Achieng Grace\u2019s details', 'phone changed'),
     (DateTime(2026, 11, 21, 12, 40), 'm0', AuditKind.access, 'Members can now see meeting records', ''),
+    (DateTime(2026, 11, 28, 12, 10), 'm0', AuditKind.access, 'Achieng Grace is now an admin', 'was officer'),
+    (DateTime(2026, 11, 28, 12, 14), 'm0', AuditKind.approval, 'Changed who must agree', 'admin changes, rules, new members and loans over ${money(300000)} now need others to agree'),
+    for (final r in g.requests) ...[
+      (r.at, r.by, AuditKind.approval, r.isVote ? 'Started a vote: ${r.title}' : 'Asked: ${r.title}', r.detail),
+      for (final (k, e) in r.answers.entries.indexed)
+        (r.at.add(Duration(minutes: 30 + 47 * k)), e.key, AuditKind.approval, r.isVote ? 'Voted ${e.value ? 'yes' : 'no'}: ${r.title}' : '${e.value ? 'Agreed to' : 'Said no to'}: ${r.title}', ''),
+      if (r.decided != null)
+        (
+          r.decided!,
+          r.by,
+          AuditKind.approval,
+          '${r.outcome == Outcome.agreed ? 'Agreed' : 'Turned down'}: ${r.title}',
+          r.outcome == Outcome.agreed
+              ? 'agreed by ${[for (final e in r.answers.entries)
+                  if (e.value) g.member(e.key).firstName].join(', ')}'
+              : '${r.no} said no',
+        ),
+      if (r.outcome == Outcome.agreed && r.change is RulesChange) (r.decided!.add(const Duration(seconds: 1)), r.by, AuditKind.rules, 'Changed the rules', '${r.detail} · agreed by Grace'),
+    ],
     for (final m in g.members)
       if (m.identity.checkedOn != null) (m.identity.checkedOn!, m.identity.checkedBy!, AuditKind.member, 'Checked ${m.name}\u2019s ID card', 'ID ending ${m.identity.nin!.substring(10)}'),
   ];

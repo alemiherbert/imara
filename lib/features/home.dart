@@ -6,12 +6,15 @@ import '../core/format.dart';
 import '../core/money.dart';
 import '../data/store.dart';
 import '../domain/access.dart';
+import '../domain/approval.dart';
 import '../domain/draft.dart';
 import '../domain/ledger.dart';
 import '../domain/model.dart';
 import '../ui/inputs.dart';
 import '../ui/kit.dart';
 import '../ui/theme.dart';
+import 'approvals.dart';
+import 'sidebar.dart';
 
 class HomeScreen extends ConsumerWidget {
   const HomeScreen({super.key});
@@ -32,7 +35,7 @@ class HomeScreen extends ConsumerWidget {
       title: g.name,
       large: true,
       lead: Lead.none,
-      actions: [if (!isWide(context)) BarAction(icon: Ic.settings, tooltip: 'Settings', onTap: () => context.push('/rules'))],
+      actions: [if (!hasSidebar(context)) BarAction(icon: Ic.settings, tooltip: 'Settings', onTap: () => context.push('/rules'))],
       slivers: [
         if (totals)
           box(
@@ -57,6 +60,24 @@ class HomeScreen extends ConsumerWidget {
             ),
           ),
         box(const Gap(12)),
+        if (me != null && g.waitingFor(me.id).isNotEmpty)
+          box(
+            Section(
+              title: 'Waiting for you',
+              trailing: Text('${g.waitingFor(me.id).length}'),
+              children: [
+                for (final r in g.waitingFor(me.id).take(2))
+                  Tile(
+                    leading: Badge40(icon: iconFor(r), background: c.mint, foreground: c.onMint),
+                    title: r.title,
+                    subtitle: '${standing(g, r)} · ${r.isVote ? 'vote' : 'asked'} by ${g.member(r.by).firstName}',
+                    onTap: () => openRequest(context, r.id),
+                  ),
+                if (g.waitingFor(me.id).length > 2) Tile(dense: true, title: 'See all ${g.waitingFor(me.id).length}', onTap: () => openPage(context, 'approvals')),
+              ],
+            ),
+          ),
+        if (me != null && g.waitingFor(me.id).isNotEmpty) box(const Gap(4)),
         box(const _NextMeeting()),
         if (me != null && totals) box(const Gap(4)),
         if (me != null && totals)
@@ -111,6 +132,15 @@ class HomeScreen extends ConsumerWidget {
                   subtitle: 'For members in need',
                   trailing: Amount(g.socialFund),
                 ),
+              Tile(
+                leading: const Badge40(icon: Ic.approval),
+                title: 'Approvals and votes',
+                subtitle: switch (g.requests.where((r) => r.open).length) {
+                  0 => 'Nothing waiting',
+                  final n => '$n waiting',
+                },
+                onTap: () => openPage(context, 'approvals'),
+              ),
               if (records)
                 Tile(
                   leading: const Badge40(icon: Ic.meetings),

@@ -4,9 +4,11 @@ import 'package:material_ui/material_ui.dart';
 import '../core/format.dart';
 import '../data/store.dart';
 import '../domain/access.dart';
+import '../domain/approval.dart';
 import '../domain/ledger.dart';
 import '../domain/model.dart';
 import '../ui/inputs.dart';
+import 'approvals.dart';
 import '../ui/kit.dart';
 import 'sidebar.dart';
 import '../ui/theme.dart';
@@ -29,7 +31,7 @@ class RulesScreen extends ConsumerWidget {
     Future<void> amount(String title, int value, Rules Function(int) set) async {
       if (!canEdit) return;
       final v = await askAmount(context, title: title, currency: cur, initial: value, allowZero: false);
-      if (v != null) store.setRules(set(v));
+      if (v != null && context.mounted) afterAsk(context, store.setRules(set(v)));
     }
 
     Future<void> pick<T>(String title, List<(T, String)> options, T value, Rules Function(T) set) async {
@@ -53,7 +55,7 @@ class RulesScreen extends ConsumerWidget {
           ),
         ),
       );
-      if (v != null) store.setRules(set(v));
+      if (v != null && context.mounted) afterAsk(context, store.setRules(set(v)));
     }
 
     Future<void> longest(Rules r) async {
@@ -85,15 +87,16 @@ class RulesScreen extends ConsumerWidget {
       if (v == null || !context.mounted) return;
       if (v == other) {
         final t = await askTerm(context, initial: r.maxTerm ?? const Term(12), title: 'Longest loan');
-        if (t != null) store.setRules(r.copyWith(maxTerm: () => t));
+        if (t != null && context.mounted) afterAsk(context, store.setRules(r.copyWith(maxTerm: () => t)));
       } else {
-        store.setRules(r.copyWith(maxTerm: () => v.count < 0 ? null : v));
+        afterAsk(context, store.setRules(r.copyWith(maxTerm: () => v.count < 0 ? null : v)));
       }
     }
 
     return AppPage(
       title: 'Settings',
       slivers: [
+        box(PendingChanges(act: Act.rules)),
         if (me != null)
           box(
             Section(
@@ -126,6 +129,12 @@ class RulesScreen extends ConsumerWidget {
                   subtitle: '${g.members.where((m) => m.level == Level.admin).length} admin · ${g.members.where((m) => m.level == Level.officer).length} officers',
                   onTap: () => openPage(context, 'access'),
                 ),
+              Tile(
+                leading: const Badge40(icon: Ic.approval),
+                title: 'Who must agree',
+                subtitle: 'Approvals and votes',
+                onTap: () => openPage(context, 'approvals-setup'),
+              ),
               if (ref.watch(canProvider(Perm.auditTrail)))
                 Tile(
                   leading: const Badge40(icon: Ic.history),

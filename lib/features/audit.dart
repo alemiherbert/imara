@@ -32,7 +32,7 @@ class _AuditScreenState extends ConsumerState<AuditScreen> {
     _Filter.meetings => e.kind == AuditKind.meeting,
     _Filter.loans => e.kind == AuditKind.loan,
     _Filter.members => e.kind == AuditKind.member,
-    _Filter.access => e.kind == AuditKind.access || e.kind == AuditKind.rules || e.kind == AuditKind.group,
+    _Filter.access => e.kind == AuditKind.access || e.kind == AuditKind.rules || e.kind == AuditKind.group || e.kind == AuditKind.approval,
   };
 
   @override

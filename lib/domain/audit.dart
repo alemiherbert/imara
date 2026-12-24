@@ -9,7 +9,7 @@ import 'dart:convert';
 
 import 'package:crypto/crypto.dart';
 
-enum AuditKind { group, meeting, loan, member, rules, access }
+enum AuditKind { group, meeting, loan, member, rules, access, approval }
 
 class AuditEntry {
   const AuditEntry._(this.seq, this.at, this.by, this.kind, this.what, this.detail, this.prev, this.hash);

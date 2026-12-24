@@ -133,6 +133,37 @@ void main() {
         await at('/audit', '25-audit');
         await at('/look', '26-look');
 
+        // Approvals and votes.
+        await at('/approvals', '33-approvals');
+        await at('/approvals/r5', '34-request');
+        await at('/approvals/r2', '35-request-decided');
+        await at('/approvals-setup', '36-approvals-setup');
+        router.push('/approvals-setup');
+        await tester.pumpAndSettle();
+        await tester.tap(find.text('Loans').last);
+        await tester.pumpAndSettle();
+        await shoot(tester, '$dir/37-sheet-gate.png');
+        Navigator.of(tester.element(find.byType(Scrollable).last)).pop();
+        await tester.pumpAndSettle();
+        router.pop();
+        await tester.pumpAndSettle();
+        router.push('/approvals');
+        await tester.pumpAndSettle();
+        await tester.tap(find.byWidgetPredicate((w) => w is BarAction && w.tooltip == 'Start a vote'));
+        await tester.pumpAndSettle();
+        await shoot(tester, '$dir/38-sheet-vote.png');
+        Navigator.of(tester.element(find.byType(Scrollable).last)).pop();
+        await tester.pumpAndSettle();
+        router.pop();
+        await tester.pumpAndSettle();
+        // An officer agrees to a loan; it then waits to be given at the meeting.
+        container.read(sessionProvider.notifier).signIn('m3');
+        await at('/approvals/r4', '39-request-loan');
+        container.read(groupProvider.notifier).answer('r4', true);
+        await at('/approvals/r4', '40-request-agreed');
+        container.read(sessionProvider.notifier).signIn('m0');
+        await tester.pumpAndSettle();
+
         // A member's ID details, and the form that captures them.
         router.push('/members/m17');
         await tester.pumpAndSettle();
@@ -204,6 +235,9 @@ void main() {
         await at('/', '30-member-home', push: false);
         await at('/members', '31-member-members', push: false);
         await at('/loans', '32-member-loans', push: false);
+        container.read(sessionProvider.notifier).signIn('m8');
+        await at('/approvals/r3', '41-vote');
+        await at('/loans', '42-member-asked', push: false);
         router.go('/');
         await tester.pumpAndSettle();
       });
@@ -245,6 +279,62 @@ void main() {
       router.push('/members/m17');
       await tester.pumpAndSettle();
       await shoot(tester, '$dir/08-member.png');
+      for (final (path, name) in [('/desk/approvals', '09-approvals'), ('/desk/approvals/r5', '10-request'), ('/desk/approvals-setup', '11-approvals-setup')]) {
+        router.go(path);
+        await tester.pumpAndSettle();
+        await shoot(tester, '$dir/$name.png');
+      }
     });
+  }
+
+  // Tablets: an iPad upright, an Android tablet on its side.
+  for (final (name, platform, size, ratio) in [('ipad', TargetPlatform.iOS, const Size(820, 1180), 2.0), ('tablet', TargetPlatform.android, const Size(1280, 800), 1.5)]) {
+    for (final b in [Brightness.light, Brightness.dark]) {
+      testWidgets('$name-${b.name}', (tester) async {
+        await loadFonts();
+        iosFontForTests = 'Inter';
+        tester.platformDispatcher.platformBrightnessTestValue = b;
+        tester.view.devicePixelRatio = ratio;
+        tester.view.physicalSize = size * ratio;
+        final pad = FakeViewPadding(top: (platform == TargetPlatform.iOS ? 24 : 24) * ratio, bottom: (platform == TargetPlatform.iOS ? 20 : 0) * ratio);
+        tester.view.padding = pad;
+        tester.view.viewPadding = pad;
+        addTearDown(() {
+          tester.view.reset();
+          tester.platformDispatcher.clearAllTestValues();
+        });
+        final container = ProviderContainer(overrides: [todayProvider.overrideWithValue(today)]);
+        addTearDown(container.dispose);
+        await tester.pumpWidget(UncontrolledProviderScope(container: container, child: ImaraApp(platform: platform)));
+        await tester.pumpAndSettle();
+        container.read(groupProvider.notifier).openDemo();
+        await tester.pumpAndSettle();
+        final router = container.read(routerProvider);
+        final dir = 'build/shots/$name-${b.name}';
+        for (final (path, file) in [
+          ('/', '01-home'),
+          ('/members', '02-members'),
+          ('/loans', '03-loans'),
+          ('/desk/approvals', '04-approvals'),
+          ('/desk/approvals/r5', '05-request'),
+          ('/desk/access', '06-access'),
+          ('/desk/audit', '07-audit'),
+        ]) {
+          router.go(path);
+          await tester.pumpAndSettle();
+          await shoot(tester, '$dir/$file.png');
+        }
+        router.go('/');
+        await tester.pumpAndSettle();
+        final g = container.read(groupProvider)!;
+        final d = filled(g);
+        container.read(meetingProvider.notifier).set(d.copyWith(step: d.steps(g).indexOf(Stage.shares)));
+        router.push('/meeting');
+        await tester.pumpAndSettle();
+        await shoot(tester, '$dir/08-meeting.png');
+        router.pop();
+        await tester.pumpAndSettle();
+      });
+    }
   }
 }

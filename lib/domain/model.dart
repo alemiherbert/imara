@@ -4,6 +4,7 @@ library;
 
 import '../core/money.dart';
 import 'access.dart';
+import 'approval.dart';
 import 'audit.dart';
 
 enum Role { chair, secretary, treasurer, counter, keyHolder }
@@ -237,6 +238,8 @@ class Group {
     this.access = Access.standard,
     this.audit = const [],
     this.brand = const Brand(),
+    this.approvals = Approvals.open,
+    this.requests = const [],
   });
 
   final String id, name;
@@ -256,6 +259,10 @@ class Group {
   /// Append-only; see audit.dart.
   final List<AuditEntry> audit;
 
+  /// Which steps need others to agree, and the requests and votes so far.
+  final Approvals approvals;
+  final List<Request> requests;
+
   Member member(String id) => members.firstWhere((m) => m.id == id);
   Loan loan(String id) => loans.firstWhere((l) => l.id == id);
 
@@ -271,6 +278,8 @@ class Group {
     Access? access,
     List<AuditEntry>? audit,
     Brand? brand,
+    Approvals? approvals,
+    List<Request>? requests,
   }) => Group(
     id: id,
     name: name ?? this.name,
@@ -284,6 +293,8 @@ class Group {
     access: access ?? this.access,
     audit: audit ?? this.audit,
     brand: brand ?? this.brand,
+    approvals: approvals ?? this.approvals,
+    requests: requests ?? this.requests,
   );
 
   /// Whether member [id] may [p]. Admins may do everything.

@@ -5,6 +5,8 @@ import '../data/store.dart';
 import '../domain/access.dart';
 import '../domain/model.dart';
 import '../ui/inputs.dart';
+import 'approvals.dart';
+import '../domain/approval.dart';
 import '../ui/kit.dart';
 import '../ui/theme.dart';
 
@@ -28,12 +30,13 @@ class _AccessScreenState extends ConsumerState<AccessScreen> {
     Widget toggle(Perm p) => Tile(
       dense: true,
       title: p.label,
-      trailing: Toggle(value: on.contains(p), onChanged: admin ? (v) => store.setAccess(level, p, v) : (_) {}),
+      trailing: Toggle(value: on.contains(p), onChanged: admin ? (v) => afterAsk(context, store.setAccess(level, p, v)) : (_) {}),
     );
     final people = [...g.members]..sort((a, b) => a.level.index != b.level.index ? a.level.index.compareTo(b.level.index) : a.name.compareTo(b.name));
     return AppPage(
       title: 'Who can see what',
       slivers: [
+        box(PendingChanges(act: Act.access)),
         box(
           Padding(
             padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
@@ -98,7 +101,7 @@ class _AccessScreenState extends ConsumerState<AccessScreen> {
         ),
       ),
     );
-    if (l != null) ref.read(groupProvider.notifier).setLevel(m.id, l);
+    if (l != null && context.mounted) afterAsk(context, ref.read(groupProvider.notifier).setLevel(m.id, l));
   }
 }
 

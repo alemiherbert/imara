@@ -6,6 +6,7 @@ import 'package:material_ui/material_ui.dart';
 
 import 'data/store.dart';
 import 'features/access.dart';
+import 'features/approvals.dart';
 import 'features/audit.dart';
 import 'features/home.dart';
 import 'features/loans.dart';
@@ -56,6 +57,13 @@ final routerProvider = Provider<GoRouter>((ref) {
       GoRoute(path: '/access', parentNavigatorKey: rootKey, builder: (_, _) => const AccessScreen()),
       GoRoute(path: '/audit', parentNavigatorKey: rootKey, builder: (_, _) => const AuditScreen()),
       GoRoute(path: '/look', parentNavigatorKey: rootKey, builder: (_, _) => const LookScreen()),
+      GoRoute(path: '/approvals', parentNavigatorKey: rootKey, builder: (_, _) => const ApprovalsScreen()),
+      GoRoute(
+        path: '/approvals/:id',
+        parentNavigatorKey: rootKey,
+        builder: (_, s) => RequestScreen(id: s.pathParameters['id']!),
+      ),
+      GoRoute(path: '/approvals-setup', parentNavigatorKey: rootKey, builder: (_, _) => const ApprovalSetupScreen()),
       // On a computer the admin pages sit beside the sidebar instead of over it.
       StatefulShellRoute.indexedStack(
         builder: (context, state, shell) => Shell(shell: shell, location: state.uri.path),
@@ -114,6 +122,17 @@ final routerProvider = Provider<GoRouter>((ref) {
               GoRoute(path: '/desk/access', builder: (_, _) => const AccessScreen()),
               GoRoute(path: '/desk/audit', builder: (_, _) => const AuditScreen()),
               GoRoute(path: '/desk/look', builder: (_, _) => const LookScreen()),
+              GoRoute(
+                path: '/desk/approvals',
+                builder: (_, _) => const ApprovalsScreen(),
+                routes: [
+                  GoRoute(
+                    path: ':id',
+                    builder: (_, s) => RequestScreen(id: s.pathParameters['id']!),
+                  ),
+                ],
+              ),
+              GoRoute(path: '/desk/approvals-setup', builder: (_, _) => const ApprovalSetupScreen()),
             ],
           ),
         ],
@@ -133,7 +152,7 @@ class Shell extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final c = context.c;
-    if (isWide(context)) {
+    if (hasSidebar(context)) {
       return Scaffold(
         backgroundColor: c.bg,
         body: Row(

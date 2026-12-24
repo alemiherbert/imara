@@ -6,11 +6,16 @@ import '../core/format.dart';
 import '../core/money.dart';
 import '../data/store.dart';
 import '../domain/access.dart';
+import '../domain/approval.dart';
+import '../domain/draft.dart';
 import '../domain/ledger.dart';
+import '../domain/model.dart';
 import 'access.dart';
 import '../ui/inputs.dart';
 import '../ui/kit.dart';
 import '../ui/theme.dart';
+import 'meeting.dart';
+import 'approvals.dart';
 import 'members.dart';
 
 class LoansScreen extends ConsumerWidget {
@@ -27,6 +32,10 @@ class LoansScreen extends ConsumerWidget {
     final late = loans.where((l) => l.overdueOn(today)).toList();
     final open = loans.where((l) => !l.repaid && !l.overdueOn(today)).toList()..sort((a, b) => a.due.compareTo(b.due));
     final repaid = loans.where((l) => l.repaid).toList().reversed.toList();
+    final asks = [
+      for (final r in g.requests.reversed)
+        if (r.change is LoanAsk && (r.open || (r.outcome == Outcome.agreed && r.loanId == null)) && (all || (r.change as LoanAsk).memberId == me?.id)) r,
+    ];
     Widget row(l) => LoanTile(group: g, loan: l, today: today, onTap: () => context.push('/loans/${l.id}'));
     return AppPage(
       title: 'Loans',
@@ -50,6 +59,35 @@ class LoansScreen extends ConsumerWidget {
               value: cur.format(loans.fold(0, (s, l) => s + l.balance)),
               children: [
                 Figures(items: [('You can borrow up to', me == null ? '–' : money(g.loanCap(me.id))), ('Borrowed this cycle', money(loans.fold(0, (s, l) => s + l.amount)))]),
+              ],
+            ),
+          ),
+        if (me != null && g.loanCap(me.id) > 0 && !asks.any((r) => (r.change as LoanAsk).memberId == me.id))
+          box(
+            Section(
+              children: [
+                Tile(
+                  leading: const Badge40(icon: Ic.add),
+                  title: 'Ask for a loan',
+                  subtitle: 'Up to ${money(g.loanCap(me.id))}, given at the next meeting',
+                  onTap: () => askForLoan(context, ref, me),
+                ),
+              ],
+            ),
+          ),
+        if (asks.isNotEmpty)
+          box(
+            Section(
+              title: 'Asked for',
+              children: [
+                for (final r in asks)
+                  Tile(
+                    leading: Badge40(icon: r.open ? Ic.clock : Ic.check, background: r.open ? context.c.brass : context.c.mint, foreground: r.open ? context.c.onBrass : context.c.onMint),
+                    title: g.member((r.change as LoanAsk).memberId).name,
+                    subtitle: r.open ? 'Waiting · ${standing(g, r)}' : 'Agreed · to be given ${day(g.nextMeetingDate)}',
+                    trailing: Amount((r.change as LoanAsk).amount),
+                    onTap: () => openRequest(context, r.id),
+                  ),
               ],
             ),
           ),
@@ -126,4 +164,17 @@ class LoanScreen extends ConsumerWidget {
       ],
     );
   }
+}
+
+/// A member asks for a loan between meetings. Where the group requires it, others agree first.
+Future<void> askForLoan(BuildContext context, WidgetRef ref, Member me) async {
+  final g = ref.read(groupProvider)!;
+  final n = await showSheet<NewLoan>(
+    context,
+    title: 'Ask for a loan',
+    builder: (_) => LoanSheet(group: g, member: me, cap: g.loanCap(me.id), date: g.nextMeetingDate, asking: true),
+  );
+  if (n == null || !context.mounted) return;
+  final done = ref.read(groupProvider.notifier).askLoan(n.memberId, n.amount, n.term);
+  tell(context, done ? 'Asked. The loan is given at the next meeting.' : 'Asked. It is given at the next meeting once enough people agree.');
 }

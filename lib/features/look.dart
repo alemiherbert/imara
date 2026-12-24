@@ -6,6 +6,7 @@ import '../core/money.dart';
 import '../data/store.dart';
 import '../domain/model.dart';
 import '../ui/inputs.dart';
+import 'approvals.dart';
 import '../ui/kit.dart';
 import '../ui/theme.dart';
 
@@ -139,12 +140,13 @@ class _LookScreenState extends ConsumerState<LookScreen> {
         onTap: !ok
             ? null
             : () {
-                ref
+                final done = ref
                     .read(groupProvider.notifier)
                     .setLook(
                       name: name.text.trim(),
                       brand: Brand(colour: colour, shortName: short.text.trim(), logo: logo),
                     );
+                afterAsk(context, done);
                 Navigator.of(context).maybePop();
               },
       ),
