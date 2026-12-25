@@ -2,6 +2,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../core/format.dart';
+import '../core/money.dart';
 import '../data/store.dart';
 import '../domain/access.dart';
 import '../domain/approval.dart';
@@ -56,6 +57,27 @@ class RulesScreen extends ConsumerWidget {
         ),
       );
       if (v != null && context.mounted) afterAsk(context, store.setRules(set(v)));
+    }
+
+    Future<void> fine(Rules r, FineType? f) async {
+      if (!canEdit) return;
+      final taken = {
+        for (final x in r.fines)
+          if (x != f) x.name.toLowerCase(),
+      };
+      final v = await showSheet<(FineType?,)>(
+        context,
+        title: f == null ? 'New fine' : f.name,
+        builder: (_) => _FineTypeSheet(fine: f, currency: cur, taken: taken),
+      );
+      if (v == null || !context.mounted) return;
+      final (next,) = v;
+      final list = [
+        for (final x in r.fines)
+          if (x != f) x else ?next,
+        if (f == null) ?next,
+      ];
+      afterAsk(context, store.setRules(r.copyWith(fines: list)));
     }
 
     Future<void> longest(Rules r) async {
@@ -233,7 +255,15 @@ class RulesScreen extends ConsumerWidget {
                 trailing: Amount(r.absentFine),
                 onTap: () => amount('Fine for absence', r.absentFine, (v) => r.copyWith(absentFine: v)),
               ),
-              for (final f in r.fines.where((f) => f.name != 'Lateness' && f.name != 'Absence')) Tile(dense: true, title: f.name, trailing: Amount(f.amount)),
+              for (final f in r.fines.where((f) => f.isOther)) Tile(dense: true, title: f.name, trailing: Amount(f.amount), onTap: canEdit ? () => fine(r, f) : null),
+              if (canEdit)
+                Tile(
+                  dense: true,
+                  title: 'Add a fine',
+                  trailing: AppIcon(Ic.add, color: c.primary),
+                  chevron: false,
+                  onTap: () => fine(r, null),
+                ),
             ],
           ),
         ),
@@ -279,3 +309,52 @@ String _nth(int n) => switch (n) {
   3 => '3rd',
   _ => '${n}th',
 };
+
+/// Adds, changes or removes one of the group's own fines. Pops (null,) to remove it.
+class _FineTypeSheet extends StatefulWidget {
+  const _FineTypeSheet({required this.fine, required this.currency, required this.taken});
+  final FineType? fine;
+  final Currency currency;
+  final Set<String> taken;
+  @override
+  State<_FineTypeSheet> createState() => _FineTypeSheetState();
+}
+
+class _FineTypeSheetState extends State<_FineTypeSheet> {
+  late final name = TextEditingController(text: widget.fine?.name ?? '');
+  late final amount = TextEditingController(text: widget.fine == null ? '' : amountToType(widget.fine!.amount, decimals: widget.currency.decimals));
+
+  @override
+  void dispose() {
+    name.dispose();
+    amount.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final n = name.text.trim(), v = typedAmount(amount.text, decimals: widget.currency.decimals) ?? 0;
+    final clash = widget.taken.contains(n.toLowerCase()) || n.toLowerCase() == 'lateness' || n.toLowerCase() == 'absence';
+    final ok = n.isNotEmpty && v > 0 && !clash && FineType(n, v) != widget.fine;
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(24, 16, 24, 24),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Field(label: 'What it\u2019s for', hint: 'Phone ringing', controller: name, autofocus: widget.fine == null, maxLength: 40, onChanged: (_) => setState(() {})),
+          if (clash && n.isNotEmpty)
+            Padding(
+              padding: const EdgeInsets.only(top: 6),
+              child: Text('The group already has this fine.', style: context.t.support.copyWith(color: context.c.danger)),
+            ),
+          const SizedBox(height: 16),
+          AmountField(controller: amount, currency: widget.currency, autofocus: false, onChanged: (_) => setState(() {})),
+          const SizedBox(height: 24),
+          MainButton(widget.fine == null ? 'Add fine' : 'Save', onTap: ok ? () => Navigator.pop(context, (FineType(n, v),)) : null),
+          if (widget.fine != null) ...[const SizedBox(height: 12), MainButton('Remove this fine', danger: true, tone: true, onTap: () => Navigator.pop(context, (null,)))],
+        ],
+      ),
+    );
+  }
+}

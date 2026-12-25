@@ -313,7 +313,21 @@ List<String> _ruleChanges(Rules a, Rules b) => [
   if (a.lateFine != b.lateFine) 'late fine ${money(a.lateFine)} → ${money(b.lateFine)}',
   if (a.absentFine != b.absentFine) 'absence fine ${money(a.absentFine)} → ${money(b.absentFine)}',
   if (a.weekday != b.weekday) 'meets ${weekdayName(a.weekday)} → ${weekdayName(b.weekday)}',
+  ..._fineChanges(a.fines.where((f) => f.isOther), b.fines.where((f) => f.isOther)),
 ];
+
+List<String> _fineChanges(Iterable<FineType> a, Iterable<FineType> b) {
+  final before = {for (final f in a) f.name.toLowerCase(): f}, after = {for (final f in b) f.name.toLowerCase(): f};
+  return [
+    for (final f in b)
+      if (before[f.name.toLowerCase()] case final old?)
+        if (old.amount != f.amount) '${f.name.toLowerCase()} fine ${money(old.amount)} → ${money(f.amount)}' else if (old.name != f.name) 'fine ${old.name} renamed ${f.name}' else ...[]
+      else
+        'new fine: ${f.name}, ${money(f.amount)}',
+    for (final f in a)
+      if (!after.containsKey(f.name.toLowerCase())) 'no more fine for ${f.name.toLowerCase()}',
+  ];
+}
 
 final groupProvider = NotifierProvider<GroupStore, Group?>(GroupStore.new);
 

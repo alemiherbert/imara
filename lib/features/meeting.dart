@@ -485,7 +485,7 @@ List<Widget> _fines(BuildContext context, Group g, Draft d, MeetingStore store) 
     for (final m in g.members)
       if (d.attendance[m.id] == Attend.late) (m, 'Late', g.rules.lateFine) else if (d.attendance[m.id] == Attend.absent) (m, 'Absent', g.rules.absentFine),
   ];
-  final others = g.rules.fines.where((f) => f.name != 'Lateness' && f.name != 'Absence').toList();
+  final others = g.rules.fines.where((f) => f.isOther).toList();
   return [
     if (auto.isNotEmpty)
       box(

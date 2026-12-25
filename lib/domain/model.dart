@@ -56,6 +56,14 @@ class FineType {
   const FineType(this.name, this.amount);
   final String name;
   final int amount;
+
+  /// Lateness and absence have their own lines in the rules; these are the rest.
+  bool get isOther => name != 'Lateness' && name != 'Absence';
+
+  @override
+  bool operator ==(Object other) => other is FineType && other.name == name && other.amount == amount;
+  @override
+  int get hashCode => Object.hash(name, amount);
 }
 
 /// The group's constitution: what a share costs, how loans work, when it meets.
