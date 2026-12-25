@@ -1,0 +1,43 @@
+# Builds Imara for iPhone on GitHub's Mac computers, without signing.
+# Run it from the Actions tab ("Build iOS app (unsigned)" > "Run workflow"), or it runs on each push to main.
+# The result is under the run's Artifacts as "imara-ios-unsigned". It shows the app builds for iOS,
+# but it can't be installed on a real iPhone until it's signed with an Apple Developer account.
+name: Build iOS app (unsigned)
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  ios:
+    runs-on: macos-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: "3.50.4"
+          channel: stable
+          cache: true
+
+      - run: flutter pub get
+
+      - run: flutter build ios --release --no-codesign
+
+      # Packs the app the way an .ipa is laid out, still unsigned.
+      - name: Pack unsigned .ipa
+        run: |
+          mkdir -p build/ipa/Payload
+          cp -R build/ios/iphoneos/Runner.app build/ipa/Payload/
+          cd build/ipa && zip -qry imara-unsigned.ipa Payload
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: imara-ios-unsigned
+          path: build/ipa/imara-unsigned.ipa
+          retention-days: 30
