@@ -1,0 +1,43 @@
+# Builds an Android install file (APK) of Imara on GitHub's computers.
+# Run it from the Actions tab ("Build Android app" > "Run workflow"), or it runs on each push to main.
+# The finished file is under the run's Artifacts as "imara-android".
+name: Build Android app
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  apk:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: "3.50.4"
+          channel: stable
+          cache: true
+
+      - run: flutter pub get
+      - run: flutter analyze
+      - run: flutter test test/
+
+      # Signed with Flutter's debug key: fine for trying it on phones, not for the Play Store.
+      - run: flutter build apk --release
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: imara-android
+          path: build/app/outputs/flutter-apk/app-release.apk
+          retention-days: 30
