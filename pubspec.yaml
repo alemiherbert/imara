@@ -69,6 +69,10 @@ flutter:
     - family: RobotoFlex
       fonts:
         - asset: assets/fonts/RobotoFlex.ttf
+    # The iPhone look on the web, where San Francisco isn't available.
+    - family: Inter
+      fonts:
+        - asset: assets/fonts/Inter.ttf
 
   # Static Roboto for printed pages (the PDF writer can't use a variable font).
   assets:

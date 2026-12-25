@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 
 import 'app.dart';
 import 'data/store.dart';
+import 'ui/theme.dart';
 
 void main() {
   // The web preview picks a look with ?platform=ios or ?platform=android, and can open the practice group with ?demo.
@@ -17,6 +18,7 @@ void main() {
       _ => null,
     };
     demo = q.containsKey('demo');
+    iosFontForTests = 'Inter';
   }
   final container = ProviderContainer();
   if (demo) container.read(groupProvider.notifier).openDemo();

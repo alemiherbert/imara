@@ -206,7 +206,7 @@ extension ThemeX on BuildContext {
   bool get ios => Theme.of(this).platform == TargetPlatform.iOS || Theme.of(this).platform == TargetPlatform.macOS;
 }
 
-/// Set by the screenshot tests so iPhone renders use a font that is on the test machine.
+/// The iPhone look's font where San Francisco isn't available: the screenshot tests and the web build.
 String? iosFontForTests;
 
 /// Imara's palette, or the group's when it has chosen a colour: the accents follow it, the neutrals stay.
